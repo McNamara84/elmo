@@ -484,7 +484,7 @@ class AutosaveService {
     ]) {
       const input = this.form.querySelector(`[name="${fieldName}"]`);
       if (people[group] === null && !input) continue;
-      if (people[group] !== null && input) window[group === 'authors' ? 'authorStack' : 'contributorStack'][method](people[group]);
+      if (people[group] !== null && input) window[group === 'authors' ? 'authorStack' : 'contributorStack'][method](people[group], { restoreUiState: true });
       names.forEach(name => skippedPayloadNames.add(name));
     }
     if (this.restoreRelatedWorksPayload(values)) {
@@ -534,6 +534,18 @@ class AutosaveService {
 
       element.dispatchEvent(new Event('input', { bubbles: true }));
       element.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    // Stored arrays follow enabled fields in DOM order. Protect even an empty
+    // type choice while newly created GEM rows are still loading their options.
+    const identifierPositions = new Map();
+    this.form.querySelectorAll('input[name="rIdentifier[]"], input[name="dIdentifier[]"]').forEach(input => {
+      if (input.disabled) return;
+      const typeName = input.name === 'dIdentifier[]' ? 'dIdentifierType[]' : 'rIdentifierType[]';
+      const position = identifierPositions.get(typeName) || 0;
+      identifierPositions.set(typeName, position + 1);
+      const stored = values[typeName];
+      window.elmo?.restoreIdentifierType?.(input, Array.isArray(stored) ? stored[position] : undefined);
     });
 
     // Uncheck checkboxes or radios that were not part of the saved values
@@ -745,6 +757,12 @@ class AutosaveService {
       values[element.name] = element.value;
     });
 
+    // Draft-only UI state belongs to these copies; the live metadata fields stay free of _ui.
+    for (const [fieldName, stackName] of [['authorsPayload', 'authorStack'], ['contributorsPayload', 'contributorStack']]) {
+      if (this.form.querySelector(`[name="${fieldName}"]`) && window[stackName]?.collectDraftEntries) {
+        values[fieldName] = JSON.stringify(window[stackName].collectDraftEntries());
+      }
+    }
     return values;
   }
 

@@ -1,6 +1,6 @@
 /**
  * @description Main entry point for initializing modular form group logic.
- * Loads all independent modules and sets up global UI interactions such as help toggles and Easter egg.
+ * Loads all independent modules and sets up global UI interactions such as the Easter egg.
  * 
  * @module buttons
  */
@@ -31,29 +31,6 @@ import { replaceHelpButtonInClonedRows, createRemoveButton, updateOverlayLabels 
  * Initializes global event handlers when the DOM is fully loaded.
  */
 $(document).ready(function () {
-  /**
-   * Reads saved preference from localStorage to show/hide help icons.
-   */
-  if (localStorage.getItem("inputGroupTextVisible") === "false") {
-    $(".input-group-text").hide();
-  }
-
-  /**
-   * Show help tooltips (question mark icons) and save preference.
-   */
-  $('#buttonHelpOn').click(() => {
-    $(".input-group-text").show();
-    localStorage.setItem("inputGroupTextVisible", "true");
-  });
-
-  /**
-   * Hide help tooltips and save preference.
-   */
-  $('#buttonHelpOff').click(() => {
-    $(".input-group-text").hide();
-    localStorage.setItem("inputGroupTextVisible", "false");
-  });
-
   /**
    * Easter Egg Hover Tracker
    * Tracks hover events on certain elements and triggers an Easter egg
@@ -117,6 +94,26 @@ $(document).ready(function () {
   $('#button-form-load').on('click', function () {
     $('#modal-uploadxml').modal('show');
   });
+
+  /**
+   * A tooltip transition can finish after dispose has cleared the instance.
+   * Skip that callback once the tooltip element is gone.
+   * Later Bootstrap releases can drop this guard when dispose cancels the transition.
+   */
+  const tooltipPrototype = window.bootstrap?.Tooltip?.prototype;
+  if (tooltipPrototype && typeof tooltipPrototype._queueCallback === 'function' && !tooltipPrototype._elmoTransitionGuard) {
+    const queueCallback = tooltipPrototype._queueCallback;
+    tooltipPrototype._queueCallback = function (callback, element, isAnimated) {
+      const instance = this;
+      return queueCallback.call(this, () => {
+        if (!instance._element) {
+          return;
+        }
+        callback();
+      }, element, isAnimated);
+    };
+    tooltipPrototype._elmoTransitionGuard = true;
+  }
 
   /**
    * Initialize all tooltips on the page.

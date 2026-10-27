@@ -7,6 +7,7 @@
 
 // Include settings.php so that variables are available
 require_once __DIR__ . '/../../../settings.php';
+require_once __DIR__ . '/../services/IdentifierTypePatterns.php';
 
 /**
  * Class ValidationController
@@ -64,8 +65,7 @@ class ValidationController
 
         if ($result->num_rows > 0) {
             $row = $result->fetch_assoc();
-            $pattern = $this->normalizePatternForType((string) $type, (string) ($row['pattern'] ?? ''));
-            echo json_encode(['pattern' => $pattern]);
+            echo json_encode(['pattern' => IdentifierTypePatterns::validationPattern(['name' => $type, 'pattern' => $row['pattern']])]);
         } else {
             http_response_code(404);
             echo json_encode(['error' => 'No pattern found for the specified identifier type']);
@@ -103,7 +103,7 @@ class ValidationController
                 $pattern = $this->normalizePatternForType((string) $row['name'], (string) ($row['pattern'] ?? ''));
                 $identifierTypes[] = [
                     'name' => $row['name'],
-                    'pattern' => $pattern,
+                    'pattern' => IdentifierTypePatterns::validationPattern($row),
                     'description' => $row['description']
                 ];
             }
@@ -147,7 +147,7 @@ class ValidationController
                 if (!empty($ernieTypes)) {
                     $identifierTypes = array_map(fn($t) => [
                         'name' => $t['name'],
-                        'pattern' => $this->normalizePatternForType((string) ($t['name'] ?? ''), (string) ($t['pattern'] ?? '')),
+                        'pattern' => IdentifierTypePatterns::validationPattern($t),
                         'description' => $t['description'] ?? '',
                     ], $ernieTypes);
 
@@ -189,7 +189,7 @@ class ValidationController
                 $pattern = $this->normalizePatternForType((string) $row['name'], (string) ($row['pattern'] ?? ''));
                 $identifierTypes[] = [
                     'name' => $row['name'],
-                    'pattern' => $pattern,
+                    'pattern' => IdentifierTypePatterns::validationPattern($row),
                     'description' => $row['description'],
                 ];
             }
@@ -228,7 +228,7 @@ class ValidationController
                 $pattern = $this->normalizePatternForType((string) $row['name'], (string) ($row['pattern'] ?? ''));
                 $identifierTypes[] = [
                     'name' => $row['name'],
-                    'pattern' => $pattern,
+                    'pattern' => IdentifierTypePatterns::validationPattern($row),
                     'description' => $row['description'],
                 ];
             }

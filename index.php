@@ -33,10 +33,6 @@ $isNewRecord = empty($_GET);
 $showLicense = resolveFeatureToggle($showLicense ?? null, false);   
 /** @var bool $showAuthorInstitution */
 $showAuthorInstitution = resolveFeatureToggle($showAuthorInstitution ?? null, true);
-/** @var bool $showContributorPersons */
-$showContributorPersons = resolveFeatureToggle($showContributorPersons ?? null, true);
-/** @var bool $showContributorInstitutions */
-$showContributorInstitutions = resolveFeatureToggle($showContributorInstitutions ?? null, true);
 /** @var bool $showContactInstitution */
 $showContactInstitution = filter_var(getenv('SHOW_CONTACT_INSTITUTION'), FILTER_VALIDATE_BOOLEAN);
 /** @var bool $showThesauri */
@@ -92,9 +88,7 @@ if ($showGGMsProperties) {
     // their established form order below. JavaScript manages its visibility.
     include $baseDir . 'formgroups/coverage.html';
 }
-if ($showContributorPersons || $showContributorInstitutions) {
-    include $baseDir . 'formgroups/contributors.html';
-}
+include $baseDir . 'formgroups/contributors.html';
 if ($showMslLabs) {
     include $baseDir . 'formgroups/originatingLaboratory.html';
 }
@@ -110,7 +104,7 @@ if ($showThesauri) {
     include $baseDir . 'formgroups/thesaurus-keywords.html';
 }
 if ($showFreeKeywords) {
-    include $baseDir . 'formgroups/freeKeywords.html';
+    include $baseDir . 'formgroups/free-keywords.html';
 }
 include $baseDir . 'formgroups/dates.html';
 if ($showSpatialTemporalCoverage && !$showGGMsProperties) {

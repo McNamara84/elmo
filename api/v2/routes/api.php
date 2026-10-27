@@ -14,11 +14,11 @@ require_once __DIR__ . '/../controllers/ICGEMController.php';
 require_once __DIR__ . '/../controllers/DraftController.php';
 require_once __DIR__ . '/../controllers/AffiliationController.php';
 require_once __DIR__ . '/../controllers/DoiController.php';
+require_once __DIR__ . '/../controllers/IdentifierDetectionController.php';
 
 return [
     // DOI lookup endpoints (DataCite proxy)
     ['GET', '/doi/lookup/{doi:.+}', [new DoiController(), 'lookup']],
-    ['GET', '/doi/contacts', [new DoiController(), 'contacts']],
 
     // General endpoints
     ['GET', '/general/alive', [new GeneralController(), 'getAlive']],
@@ -62,6 +62,7 @@ return [
     ['GET', '/vocabs/mathreps', [new VocabController(), 'getMathRepresentations']],
 
     // Validation endpoints
+    ['GET', '/validation/identifier-type', [new IdentifierDetectionController(), 'detect']],
     ['GET', '/validation/patterns[/{type}]', [new ValidationController(), 'getPattern']],
     ['GET', '/validation/identifiertypes/all', [new ValidationController(), 'getIdentifierTypes']],
     ['GET', '/validation/identifiertypes/active', [new ValidationController(), 'getActiveIdentifierTypes']],
