@@ -119,9 +119,25 @@ export async function waitForRenderingSettled(page: Page): Promise<void> {
   }));
 }
 
-/** Stubs the Google Maps script so tests that never use the map do not download it. */
+/** Stubs Google Maps for tests that never use the map. */
 export async function registerGoogleMapsNoopRoute(page: Page): Promise<void> {
-  // map.js requests this URL only when ELMO_FEATURES.apiKey is set.
+  // CI has no Maps key. Keep a dummy key across the footer assignment of ELMO_FEATURES
+  // so map.js reaches the script stub instead of logging a missing-key error.
+  const apiKey = 'playwright-google-maps-noop';
+  await page.addInitScript(key => {
+    let features = { mapApiKey: key, mapId: '' };
+    Object.defineProperty(window, 'ELMO_FEATURES', {
+      configurable: true,
+      enumerable: true,
+      get() {
+        return features;
+      },
+      set(value) {
+        const assigned = value && typeof value === 'object' ? value : {};
+        features = { ...assigned, mapApiKey: key, mapId: assigned.mapId || '' };
+      },
+    });
+  }, apiKey);
   await page.route('https://maps.googleapis.com/maps/api/js**', async route => {
     await route.fulfill({
       status: 200,

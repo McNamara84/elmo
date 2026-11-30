@@ -780,11 +780,11 @@ $(document).ready(function () {
   if (document.getElementById("panel-stc-map")) {
     mapReady = Promise.resolve().then(function () {
       var mapFeatures = window.ELMO_FEATURES || {};
-      if (!mapFeatures.apiKey) {
+      if (!mapFeatures.mapApiKey) {
         throw new Error("API key not found in the response");
       }
       if (!window.google || !window.google.maps || !window.google.maps.importLibrary) {
-        loadGoogleMapsApi(mapFeatures.apiKey);
+        loadGoogleMapsApi(mapFeatures.mapApiKey);
       }
       return initMap(mapFeatures.mapId || "");
     });

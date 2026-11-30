@@ -165,7 +165,7 @@ describe('map.js', () => {
     global.$ = createJQuery();
     const gm = createGoogleMapsStub();
     global.google = gm;
-    window.ELMO_FEATURES = { apiKey: 'dummy', mapId: 'test-map-id' };
+    window.ELMO_FEATURES = { mapApiKey: 'dummy', mapId: 'test-map-id' };
     global.fetch = jest.fn();
 
     const script = fs.readFileSync(path.resolve(__dirname, '../../js/map.js'), 'utf8');
@@ -258,7 +258,7 @@ describe('map.js', () => {
     document.head.innerHTML = '';
     global.$ = createJQuery();
     global.google = undefined;
-    window.ELMO_FEATURES = { apiKey: 'browser-key', mapId: 'browser-map' };
+    window.ELMO_FEATURES = { mapApiKey: 'browser-key', mapId: 'browser-map' };
     global.fetch = jest.fn();
 
     const script = fs.readFileSync(path.resolve(__dirname, '../../js/map.js'), 'utf8');
@@ -301,7 +301,7 @@ describe('map.js', () => {
     global.google = gm;
     global.createdMarkers = [];
     global.createdRectangles = [];
-    window.ELMO_FEATURES = { apiKey: 'dummy', mapId: 'test-map-id' };
+    window.ELMO_FEATURES = { mapApiKey: 'dummy', mapId: 'test-map-id' };
     global.fetch = jest.fn();
 
     let releaseLibrary;
@@ -331,7 +331,7 @@ describe('map.js', () => {
     global.google = undefined;
     global.createdMarkers = [];
     global.createdRectangles = [];
-    window.ELMO_FEATURES = { apiKey, mapId: '' };
+    window.ELMO_FEATURES = { mapApiKey: apiKey, mapId: '' };
     global.fetch = jest.fn();
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -373,7 +373,7 @@ describe('map.js', () => {
     global.google = createGoogleMapsStub();
     global.createdMarkers = [];
     global.createdRectangles = [];
-    window.ELMO_FEATURES = { apiKey: '', mapId: 'test-map-id' };
+    window.ELMO_FEATURES = { mapApiKey: '', mapId: 'test-map-id' };
     global.fetch = jest.fn();
 
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -393,7 +393,7 @@ describe('map.js', () => {
     jest.resetModules();
     document.body.innerHTML = '<div id="group-stc"></div><div id="panel-stc-map"></div>';
     global.$ = createJQuery();
-    window.ELMO_FEATURES = { apiKey: 'dummy', mapId: 'test-map-id' };
+    window.ELMO_FEATURES = { mapApiKey: 'dummy', mapId: 'test-map-id' };
     global.fetch = jest.fn();
     global.google = {
       maps: {

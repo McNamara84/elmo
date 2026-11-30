@@ -215,7 +215,7 @@ const googleMapsStub = String.raw`(() => {
 test.describe('Spatial and Temporal Coverages Form Group', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(({ apiKey, mapId }) => {
-      let features = { apiKey, mapId };
+      let features = { mapApiKey: apiKey, mapId };
       Object.defineProperty(window, 'ELMO_FEATURES', {
         configurable: true,
         enumerable: true,
@@ -224,7 +224,7 @@ test.describe('Spatial and Temporal Coverages Form Group', () => {
         },
         set(value) {
           const assigned = value && typeof value === 'object' ? value : {};
-          features = { ...assigned, apiKey, mapId };
+          features = { ...assigned, mapApiKey: apiKey, mapId };
         },
       });
     }, { apiKey, mapId });

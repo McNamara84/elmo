@@ -43,7 +43,7 @@ final class FeatureToggleDefaultsTest extends TestCase
             'funderPidMode' => 'ROR',
             'dataUploadUrl' => 'https://upload.example/a',
             'xmlSubmitAddress' => 'curator@example.org',
-            'apiKey' => 'maps-key',
+            'mapApiKey' => 'maps-key',
             'mapId' => 'map-id',
             'contactAddressRepository' => 'repo@example.org',
             'SIMULATE_EMAIL' => true,
@@ -70,7 +70,7 @@ final class FeatureToggleDefaultsTest extends TestCase
             'funderPidMode' => 'ROR',
             'dataUploadUrl' => 'https://upload.example/a',
             'xmlSubmitAddress' => 'curator@example.org',
-            'apiKey' => 'maps-key',
+            'mapApiKey' => 'maps-key',
             'mapId' => 'map-id',
         ], $flags);
         $this->assertArrayNotHasKey('ELMO_API_KEY', $flags);
@@ -91,7 +91,7 @@ final class FeatureToggleDefaultsTest extends TestCase
             'funderPidMode' => 'CFID',
             'dataUploadUrl' => '',
             'xmlSubmitAddress' => 'datapub@gfz.de',
-            'apiKey' => '',
+            'mapApiKey' => '',
             'mapId' => '',
         ], JSVariables([]));
     }

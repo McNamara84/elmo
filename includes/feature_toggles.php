@@ -43,7 +43,7 @@ function resolveFeatureToggle(?bool $value, bool $default): bool
  *   funderPidMode: string,
  *   dataUploadUrl: string,
  *   xmlSubmitAddress: string,
- *   apiKey: string,
+ *   mapApiKey: string,
  *   mapId: string
  * }
  */
@@ -88,7 +88,7 @@ function JSVariables(array $resolved): array
         'funderPidMode' => $text('funderPidMode', 'CFID'),
         'dataUploadUrl' => $text('dataUploadUrl', ''),
         'xmlSubmitAddress' => $text('xmlSubmitAddress', 'datapub@gfz.de'),
-        'apiKey' => $text('apiKey', ''),
+        'mapApiKey' => $text('mapApiKey', ''),
         'mapId' => $text('mapId', ''),
     ];
 }
