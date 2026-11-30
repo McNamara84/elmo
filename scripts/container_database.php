@@ -161,9 +161,6 @@ if ($isContainerDatabaseRequest) {
 
                 require_once $projectRoot . '/includes/connect_db.php';
                 $connection = getConnection();
-                if (!($connection instanceof mysqli)) {
-                    throw new RuntimeException('connect_db.php did not provide a database connection.');
-                }
                 if ($action !== 'skip') {
                     require_once __DIR__ . '/install.php';
                     echo "Resetting database cache ($action)...\n";
