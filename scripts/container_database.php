@@ -161,7 +161,7 @@ if ($isContainerDatabaseRequest) {
 
                 require_once $projectRoot . '/includes/connect_db.php';
                 $connection = getConnection();
-                if (!isset($connection) || !$connection instanceof mysqli) {
+                if (!$connection instanceof mysqli) {
                     throw new RuntimeException('connect_db.php did not provide a database connection.');
                 }
                 if ($action !== 'skip') {
