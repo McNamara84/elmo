@@ -157,9 +157,11 @@ if ($isContainerDatabaseRequest) {
             );
             if ($command === 'initialize') {
                 lockReadyContainerDatabase($startupConnection, $initTimeout, $action === 'skip');
-                require_once dirname(__DIR__) . '/settings.php';
+
+                require_once $projectRoot . '/includes/connect_db.php';
+                $connection = getConnection();
                 if (!isset($connection) || !$connection instanceof mysqli) {
-                    throw new RuntimeException('settings.php did not provide a database connection.');
+                    throw new RuntimeException('connect_db.php did not provide a database connection.');
                 }
                 if ($action !== 'skip') {
                     require_once __DIR__ . '/install.php';
