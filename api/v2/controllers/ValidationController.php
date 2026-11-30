@@ -12,6 +12,9 @@ require_once __DIR__ . '/../../../includes/env_variables_reader.php';
 if (is_readable(__DIR__ . '/../../../settings.php')) {
     require_once __DIR__ . '/../../../settings.php';
 }
+if (is_readable(__DIR__ . '/../../../playwright_variant_lock.php')) {
+    require __DIR__ . '/../../../playwright_variant_lock.php';
+}
 require_once __DIR__ . '/../../../includes/connect_db.php';
 require_once __DIR__ . '/../services/IdentifierTypePatterns.php';
 

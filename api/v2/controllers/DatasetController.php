@@ -6,6 +6,9 @@ if (!defined('UNIT_TESTING') && !defined('INCLUDED_FROM_TEST')) {
     if (is_readable(__DIR__ . '/../../../settings.php')) {
         require_once __DIR__ . '/../../../settings.php';
     }
+    if (is_readable(__DIR__ . '/../../../playwright_variant_lock.php')) {
+        require __DIR__ . '/../../../playwright_variant_lock.php';
+    }
 }
 require_once __DIR__ . '/../services/DataCiteJsonLdService.php';
 

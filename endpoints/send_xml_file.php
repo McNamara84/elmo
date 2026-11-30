@@ -22,6 +22,9 @@ require_once $projectRoot . '/includes/env_variables_reader.php';
 if (is_readable($projectRoot . '/settings.php')) {
     require_once $projectRoot . '/settings.php';
 }
+if (is_readable($projectRoot . '/playwright_variant_lock.php')) {
+    require $projectRoot . '/playwright_variant_lock.php';
+}
 require_once $projectRoot . '/includes/save_to_db_helper.php';
 require_once $projectRoot . '/includes/send_file_helper.php';
 require_once $projectRoot . '/includes/mail_helper.php';
