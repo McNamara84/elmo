@@ -7,7 +7,7 @@ import { temporaryDirectory } from './deploymentFixtures.mjs';
 
 function context(t) {
     const directory = temporaryDirectory(t);
-    for (const name of ['index.php', 'settings.elmo.php', 'docker-entrypoint.sh', 'composer.lock', 'package-lock.json']) {
+    for (const name of ['index.php', 'feature_flags.php', 'docker-entrypoint.sh', 'composer.lock', 'package-lock.json']) {
         writeFileSync(join(directory, name), 'public application input');
     }
     return directory;

@@ -60,7 +60,7 @@ const VARIANT_SETTINGS: Record<Variant, VariantConfig> = {
 
 /** settings.php in the ELMO project root, beside this test tree. */
 const SETTINGS_PHP = path.join(REPO_ROOT, 'settings.php');
-/** Lock file applied after env overrides in settings.php / settings.elmo.php. */
+/** Lock file applied after env overrides in index.php */
 const VARIANT_LOCK_PHP = path.join(REPO_ROOT, 'playwright_variant_lock.php');
 
 const VARIANT_LOCK_FLAGS: Array<keyof VariantConfig> = [
