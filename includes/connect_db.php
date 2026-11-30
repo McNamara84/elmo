@@ -23,7 +23,8 @@ function connectDb(): mysqli
  */
 function getConnection(): mysqli
 {
-    $existing = $GLOBALS['connection'] ?? null;
+    # the connection can be a global object or be present in the execution context
+    $existing = $GLOBALS['connection'] ?? $connection;
     if ($existing instanceof mysqli) {
         return $existing;
     }
