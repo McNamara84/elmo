@@ -778,18 +778,16 @@ $(document).ready(function () {
 
   // Variants without spatial coverage need neither API credentials nor a map.
   if (document.getElementById("panel-stc-map")) {
-    mapReady = fetch("settings.php?setting=apiKey")
-      .then(function (response) {
-        if (!response.ok) throw new Error("Network response was not ok");
-        return response.json();
-      })
-      .then(function (data) {
-        if (!data.apiKey) throw new Error("API key not found in the response");
-        if (!window.google || !window.google.maps || !window.google.maps.importLibrary) {
-          loadGoogleMapsApi(data.apiKey);
-        }
-        return initMap(data.mapId || "");
-      });
+    mapReady = Promise.resolve().then(function () {
+      var mapFeatures = window.ELMO_FEATURES || {};
+      if (!mapFeatures.apiKey) {
+        throw new Error("API key not found in the response");
+      }
+      if (!window.google || !window.google.maps || !window.google.maps.importLibrary) {
+        loadGoogleMapsApi(mapFeatures.apiKey);
+      }
+      return initMap(mapFeatures.mapId || "");
+    });
     mapReady.catch(function (error) {
       console.error("Map initialization failed:", error);
     });

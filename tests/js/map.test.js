@@ -165,11 +165,8 @@ describe('map.js', () => {
     global.$ = createJQuery();
     const gm = createGoogleMapsStub();
     global.google = gm;
-
-    global.fetch = jest.fn(() => Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve({ apiKey: 'dummy', mapId: 'test-map-id' })
-    }));
+    window.ELMO_FEATURES = { apiKey: 'dummy', mapId: 'test-map-id' };
+    global.fetch = jest.fn();
 
     const script = fs.readFileSync(path.resolve(__dirname, '../../js/map.js'), 'utf8');
     eval(script);
@@ -250,8 +247,30 @@ describe('map.js', () => {
     expect(btnRect.getAttribute('aria-pressed')).toBe('false');
   });
 
-  test('fetch is called with correct settings URL', () => {
-    expect(global.fetch).toHaveBeenCalledWith('settings.php?setting=apiKey');
+  test('reads the Maps key and map id from ELMO_FEATURES', () => {
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(mapInstance.opts.mapId).toBe('test-map-id');
+  });
+
+  test('requests the Google Maps script with the ELMO_FEATURES key and does not fetch settings.php', async () => {
+    jest.resetModules();
+    document.body.innerHTML = '<div id="panel-stc-map"></div>';
+    document.head.innerHTML = '';
+    global.$ = createJQuery();
+    global.google = undefined;
+    window.ELMO_FEATURES = { apiKey: 'browser-key', mapId: 'browser-map' };
+    global.fetch = jest.fn();
+
+    const script = fs.readFileSync(path.resolve(__dirname, '../../js/map.js'), 'utf8');
+    eval(script);
+    // loadGoogleMapsApi appends the script from an async promise executor.
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const mapsScript = document.querySelector('script[src*="maps.googleapis.com"]');
+    expect(mapsScript).not.toBeNull();
+    expect(new URL(mapsScript.src).searchParams.get('key')).toBe('browser-key');
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   test('importLibrary is called for maps, marker, and places', () => {
@@ -282,13 +301,17 @@ describe('map.js', () => {
     global.google = gm;
     global.createdMarkers = [];
     global.createdRectangles = [];
+    window.ELMO_FEATURES = { apiKey: 'dummy', mapId: 'test-map-id' };
+    global.fetch = jest.fn();
 
-    let resolveFetch;
-    global.fetch = jest.fn(() => new Promise((resolve) => {
-      resolveFetch = () => resolve({
-        ok: true,
-        json: () => Promise.resolve({ apiKey: 'dummy', mapId: 'test-map-id' })
-      });
+    let releaseLibrary;
+    const pendingLibrary = new Promise((resolve) => {
+      releaseLibrary = resolve;
+    });
+    gm.maps.importLibrary = jest.fn((name) => pendingLibrary.then(() => {
+      if (name === 'maps') return { Map: gm.maps.Map };
+      if (name === 'marker') return gm.maps.marker;
+      return {};
     }));
 
     const script = fs.readFileSync(path.resolve(__dirname, '../../js/map.js'), 'utf8');
@@ -297,7 +320,7 @@ describe('map.js', () => {
     const overlayPromise = window.updateMapOverlay('row1', '', '', '52.5', '13.4');
     expect(createdMarkers.length).toBe(0);
 
-    resolveFetch();
+    releaseLibrary();
     await overlayPromise;
 
     expect(createdMarkers.length).toBeGreaterThan(0);
@@ -308,10 +331,8 @@ describe('map.js', () => {
     global.google = undefined;
     global.createdMarkers = [];
     global.createdRectangles = [];
-    global.fetch = jest.fn(() => Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve({ apiKey })
-    }));
+    window.ELMO_FEATURES = { apiKey, mapId: '' };
+    global.fetch = jest.fn();
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
@@ -352,10 +373,8 @@ describe('map.js', () => {
     global.google = createGoogleMapsStub();
     global.createdMarkers = [];
     global.createdRectangles = [];
-    global.fetch = jest.fn(() => Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve({ apiKey: '', mapId: 'test-map-id' })
-    }));
+    window.ELMO_FEATURES = { apiKey: '', mapId: 'test-map-id' };
+    global.fetch = jest.fn();
 
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const script = fs.readFileSync(path.resolve(__dirname, '../../js/map.js'), 'utf8');
@@ -374,8 +393,14 @@ describe('map.js', () => {
     jest.resetModules();
     document.body.innerHTML = '<div id="group-stc"></div><div id="panel-stc-map"></div>';
     global.$ = createJQuery();
-    global.google = undefined;
-    global.fetch = jest.fn(() => new Promise(() => {}));
+    window.ELMO_FEATURES = { apiKey: 'dummy', mapId: 'test-map-id' };
+    global.fetch = jest.fn();
+    global.google = {
+      maps: {
+        importLibrary: () => new Promise(() => {}),
+        MapTypeId: { SATELLITE: 'satellite' },
+      },
+    };
 
     const script = fs.readFileSync(path.resolve(__dirname, '../../js/map.js'), 'utf8');
     eval(script);

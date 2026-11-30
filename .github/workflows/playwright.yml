@@ -97,27 +97,6 @@ jobs:
         <?php
         $apiKeyGoogleMaps = getenv('GOOGLE_MAPS_API_KEY') ?: '';
         $mapIdGoogleMaps = getenv('GOOGLE_MAPS_MAP_ID') ?: '';
-        function getSettings($setting) {
-            global $apiKeyGoogleMaps, $mapIdGoogleMaps, $showMslMode;
-            header('Content-Type: application/json; charset=utf-8');
-            switch ($setting) {
-                case 'apiKey':
-                    echo json_encode(['apiKey' => $apiKeyGoogleMaps, 'mapId' => $mapIdGoogleMaps]);
-                    break;
-                case 'all':
-                    echo json_encode(['apiKey' => $apiKeyGoogleMaps, 'mapId' => $mapIdGoogleMaps, 'showMslMode' => $showMslMode]);
-                    break;
-                default:
-                    echo json_encode(['error' => 'Unknown setting']);
-                    break;
-            }
-            exit;
-        }
-        if (basename(__FILE__) == basename($_SERVER['PHP_SELF'])) {
-            if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['setting'])) {
-                getSettings($_GET['setting']);
-            }
-        }
         $ELMO_API_KEY = '1234-1234-1234-1234';
         $apiKeyTimezone = 'test_timezone_api_key';
         $maxTitles = 2;

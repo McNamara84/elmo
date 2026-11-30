@@ -119,12 +119,9 @@ export async function waitForRenderingSettled(page: Page): Promise<void> {
   }));
 }
 
-/** Stubs Google Maps configuration and downloads in tests that never interact with the map. */
+/** Stubs the Google Maps script so tests that never use the map do not download it. */
 export async function registerGoogleMapsNoopRoute(page: Page): Promise<void> {
-  // CI has no Maps API key. A dummy key lets map.js reach the script stub below.
-  await page.route('**/settings.php?setting=apiKey', route => route.fulfill({
-    json: { apiKey: 'playwright-google-maps-noop', mapId: '' },
-  }));
+  // map.js requests this URL only when ELMO_FEATURES.apiKey is set.
   await page.route('https://maps.googleapis.com/maps/api/js**', async route => {
     await route.fulfill({
       status: 200,

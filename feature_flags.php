@@ -49,11 +49,5 @@ if ($envSimulateEmail !== false) {
     $SIMULATE_EMAIL = filter_var($envSimulateEmail, FILTER_VALIDATE_BOOLEAN);
 }
 
-
-if (isset($_GET['setting'])) {
-    getSettings($_GET['setting']);
-    exit;
-}
-
 // Instance title for header (can be overridden via environment variable)
 $instanceTitle = getenv('INSTANCE_TITLE') ?: 'ELMO – GFZ Metadata Editor';

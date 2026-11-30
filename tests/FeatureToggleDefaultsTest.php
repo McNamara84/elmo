@@ -43,9 +43,16 @@ final class FeatureToggleDefaultsTest extends TestCase
             'funderPidMode' => 'ROR',
             'dataUploadUrl' => 'https://upload.example/a',
             'xmlSubmitAddress' => 'curator@example.org',
+            'apiKey' => 'maps-key',
+            'mapId' => 'map-id',
             'contactAddressRepository' => 'repo@example.org',
             'SIMULATE_EMAIL' => true,
             'smtpPassword' => 'hunter2',
+            'ELMO_API_KEY' => 'secret-elmo',
+            'ERNIE_API_KEY' => 'secret-ernie',
+            'TIMEZONE_API_KEY' => 'secret-timezone',
+            'ernieApiKey' => 'secret-ernie',
+            'apiKeyTimezone' => 'secret-timezone',
             'showFreeKeywords' => false,
             'showAuthorInstitution' => false,
             'showSpatialTemporalCoverage' => false,
@@ -63,7 +70,13 @@ final class FeatureToggleDefaultsTest extends TestCase
             'funderPidMode' => 'ROR',
             'dataUploadUrl' => 'https://upload.example/a',
             'xmlSubmitAddress' => 'curator@example.org',
+            'apiKey' => 'maps-key',
+            'mapId' => 'map-id',
         ], $flags);
+        $this->assertArrayNotHasKey('ELMO_API_KEY', $flags);
+        $this->assertArrayNotHasKey('ERNIE_API_KEY', $flags);
+        $this->assertArrayNotHasKey('TIMEZONE_API_KEY', $flags);
+        $this->assertArrayNotHasKey('smtpPassword', $flags);
     }
 
     public function testClientFeatureFlagsUseDefaultsWhenValuesAreMissing(): void
@@ -78,6 +91,8 @@ final class FeatureToggleDefaultsTest extends TestCase
             'funderPidMode' => 'CFID',
             'dataUploadUrl' => '',
             'xmlSubmitAddress' => 'datapub@gfz.de',
+            'apiKey' => '',
+            'mapId' => '',
         ], JSVariables([]));
     }
 
