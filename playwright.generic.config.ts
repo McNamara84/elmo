@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * Usage:  npx playwright test --config=playwright.generic.config.ts
  *
- * Applies GENERIC settings to settings.php once (via the setup project), then
+ * Writes the GENERIC variant lock once (via the setup project), then
  * runs all generic tests in parallel across multiple workers for fast local feedback.
  *
  * TEST SCOPE:
@@ -18,7 +18,7 @@ const BASE_URL = process.env.BASE_URL ?? 'http://localhost:8080/';
 export default defineConfig({
   testDir: './tests/playwright',
   globalTeardown: './tests/playwright/setup/remove-variant-lock.ts',
-  // Setup applies settings once → safe to parallelise all tests within this variant
+  // Setup writes the variant lock once → safe to parallelise all tests within this variant
   fullyParallel: true,
   workers: undefined, // use all available CPU cores
   forbidOnly: !!process.env.CI,

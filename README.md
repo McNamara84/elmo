@@ -1853,7 +1853,7 @@ npx playwright show-report
 - **MSL tests:** `--config=playwright.msl.config.ts`
 - **IGSN tests:** `--config=playwright.igsn.config.ts`
 
-**Note on variant configs:** The per-variant configs (`playwright.*.config.ts`) run tests in parallel (`fullyParallel: true, workers: undefined`) for fast feedback during development. The default config (`playwright.config.ts`) runs all 4 variants sequentially (`workers: 1`), automatically switching `settings.php` between variants—this is what CI uses.
+**Note on variant configs:** The per-variant configs (`playwright.*.config.ts`) run tests in parallel (`fullyParallel: true, workers: undefined`) for fast feedback during development. The default config (`playwright.config.ts`) runs all 4 variants sequentially (`workers: 1`), automatically switching `playwright_variant_lock.php` between variants—this is what CI uses.
 
 #### Troubleshooting
 

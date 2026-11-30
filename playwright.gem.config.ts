@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * Usage:  npx playwright test --config=playwright.gem.config.ts
  *
- * Applies GEM settings to settings.php once (via the setup project), then
+ * Writes the GEM variant lock once (via the setup project), then
  * runs all GEM tests in parallel across multiple workers for fast local feedback.
  *
  * TEST SCOPE:

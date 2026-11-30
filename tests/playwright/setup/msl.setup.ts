@@ -12,8 +12,9 @@ import { applyVariantSettings } from './variant-settings';
 setup('configure ELMO-MSL variant', async ({ page, baseURL }) => {
   applyVariantSettings('msl');
 
-  // A full page navigation is required: PHP re-reads settings.php on every
-  // request, so the browser must load a fresh page to pick up the new values.
+  // A full page navigation is required: PHP loads playwright_variant_lock.php
+  // after settings.php on every request, so the browser must load a fresh page
+  // to pick up the new values.
   await page.goto(baseURL!);
   await page.waitForLoadState('domcontentloaded');
   await expect(page).toHaveTitle(/ELMO/i);

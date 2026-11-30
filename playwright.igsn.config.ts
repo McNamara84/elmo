@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * Usage:  npx playwright test --config=playwright.igsn.config.ts
  *
- * Applies IGSN settings to settings.php once (via the setup project), then
+ * Writes the IGSN variant lock once (via the setup project), then
  * runs all IGSN tests in parallel across multiple workers for fast local feedback.
  *
  * TEST SCOPE:
