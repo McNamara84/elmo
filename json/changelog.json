@@ -49,6 +49,17 @@
                   "number": 1322
                 }
               ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM writes the temporal resolution unit as Day."
+                }
+              ],
+              "editions": [
+                "gem"
+              ]
             }
           ]
         },
