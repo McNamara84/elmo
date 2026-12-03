@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { test, expect } from '@playwright/test';
 import { navigateToHome, openLanguageMenu } from '../../utils';
-import { getTranslations, getCurrentLanguage } from '../../utils/translations';
+import { getTranslations } from '../../utils/translations';
 
 const GFC_EXAMPLES_DIR = path.join(__dirname, 'gfc-files-examples');
 const OUTPUT_DATA_REFERENCE_DIR = path.join(__dirname, '../outputDataReference');
@@ -16,18 +16,6 @@ const MINIMAL_JSON = path.join(OUTPUT_DATA_REFERENCE_DIR, 'minimal.json');
 const enGfcUpload = (getTranslations('en') as { modals: { gfcUpload: Record<string, string> } }).modals.gfcUpload;
 const deGfcUpload = (getTranslations('de') as { modals: { gfcUpload: Record<string, string> } }).modals.gfcUpload;
 
-
-async function getGfcUploadMessage(
-  page: import('@playwright/test').Page,
-  key: string,
-): Promise<string> {
-  const language = await getCurrentLanguage(page);
-  const gfcUploadTranslations = (
-    getTranslations(language) as { modals: { gfcUpload: Record<string, string> } }
-  ).modals.gfcUpload;
-
-  return gfcUploadTranslations[key];
-}
 
 async function openGfcUploadModal(page: import('@playwright/test').Page) {
   await page.locator('#button-ggms-gfc-upload').click();
@@ -45,11 +33,28 @@ async function fillMetadataFromGfc(page: import('@playwright/test').Page) {
   await expect(page.locator('#modal-ggms-gfc-upload')).toBeHidden();
 }
 
-async function expectGfcExtensionError(page: import('@playwright/test').Page) {
-  const expectedMessage = await getGfcUploadMessage(page, 'errorNoInput');
-  await expect(page.locator('#modal-ggms-gfc-upload')).toBeVisible();
-  await expect(page.locator('#ggms-gfc-upload-status')).toBeVisible();
-  await expect(page.locator('#ggms-gfc-upload-status')).toContainText(expectedMessage);
+async function selectFileNamed(
+  page: import('@playwright/test').Page,
+  filePath: string,
+  fileName: string,
+  mimeType = 'application/octet-stream',
+) {
+  const fileBytes = Array.from(fs.readFileSync(filePath));
+
+  await page.evaluate(
+    ({ name, type, bytes }) => {
+      const input = document.querySelector('#input-ggms-gfc-file');
+      if (!(input instanceof HTMLInputElement)) {
+        throw new Error('GFC file input not found');
+      }
+      const file = new File([new Uint8Array(bytes)], name, { type });
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(file);
+      input.files = dataTransfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    { name: fileName, type: mimeType, bytes: fileBytes },
+  );
 }
 
 async function dropFileOnGfcZone(
@@ -79,8 +84,6 @@ async function dropFileOnGfcZone(
       bytes: fileBytes,
     },
   );
-
-  await expect(page.locator('#ggms-gfc-upload-status')).toBeVisible({ timeout: 5000 });
 }
 
 test.describe('GFC model file upload – GGMs Properties', () => {
@@ -187,29 +190,57 @@ test.describe('GFC model file upload – GGMs Properties', () => {
     await expect(page.locator('#ggms-gfc-upload-status')).toContainText(enGfcUpload.errorNoInput);
   });
 
-  test.describe('non-.gfc file extension validation', () => {
-    test('shows error when uploading minimal.xml via file input', async ({ page }) => {
+  test.describe('files of any name', () => {
+    test('populates fields from a file with no extension', async ({ page }) => {
+      await openGfcUploadModal(page);
+      await selectFileNamed(page, WGS72_GFC, 'WGS72');
+      await expect(page.locator('#ggms-gfc-selected-filename')).toHaveText('WGS72');
+      await expect(page.locator('#ggms-gfc-upload-status')).toBeHidden();
+      await fillMetadataFromGfc(page);
+
+      await expect(page.locator('#input-degree')).toHaveValue('28');
+      await expect(page.locator('#input-errors')).toHaveValue('no');
+      await expect(page.locator('#input-radius')).toHaveValue('0.6378135E+07');
+      await expect(page.locator('#input-earth-gravity-constant')).toHaveValue('0.3986005E+15');
+    });
+
+    test('populates fields from a .txt file', async ({ page }) => {
+      await openGfcUploadModal(page);
+      await selectFileNamed(page, WGS72_GFC, 'WGS72.txt', 'text/plain');
+      await expect(page.locator('#ggms-gfc-selected-filename')).toHaveText('WGS72.txt');
+      await fillMetadataFromGfc(page);
+
+      await expect(page.locator('#input-degree')).toHaveValue('28');
+      await expect(page.locator('#input-radius')).toHaveValue('0.6378135E+07');
+    });
+
+    test('accepts an XML file and fills metadata', async ({ page }) => {
       await openGfcUploadModal(page);
       await setGfcInputFile(page, MINIMAL_XML);
-      await expectGfcExtensionError(page);
+      await expect(page.locator('#ggms-gfc-selected-filename')).toHaveText('minimal.xml');
+      await expect(page.locator('#ggms-gfc-upload-status')).toBeHidden();
+      await fillMetadataFromGfc(page);
     });
 
-    test('shows error when uploading minimal.json via file input', async ({ page }) => {
+    test('accepts a JSON file selected from the file input', async ({ page }) => {
       await openGfcUploadModal(page);
       await setGfcInputFile(page, MINIMAL_JSON);
-      await expectGfcExtensionError(page);
+      await expect(page.locator('#ggms-gfc-selected-filename')).toHaveText('minimal.json');
+      await expect(page.locator('#ggms-gfc-upload-status')).toBeHidden();
     });
 
-    test('shows error when dropping minimal.xml on the drop zone', async ({ page }) => {
+    test('accepts an XML file dropped on the drop zone', async ({ page }) => {
       await openGfcUploadModal(page);
       await dropFileOnGfcZone(page, MINIMAL_XML, 'minimal.xml', 'application/xml');
-      await expectGfcExtensionError(page);
+      await expect(page.locator('#ggms-gfc-selected-filename')).toHaveText('minimal.xml');
+      await expect(page.locator('#ggms-gfc-upload-status')).toBeHidden();
     });
 
-    test('shows error when dropping minimal.json on the drop zone', async ({ page }) => {
+    test('accepts a JSON file dropped on the drop zone', async ({ page }) => {
       await openGfcUploadModal(page);
-      await dropFileOnGfcZone(page, MINIMAL_JSON, 'minimal.json', 'application/json');
-      await expectGfcExtensionError(page);
+      await dropFileOnGfcZone(page, MINIMAL_JSON, 'dropped.json', 'application/json');
+      await expect(page.locator('#ggms-gfc-selected-filename')).toHaveText('dropped.json');
+      await expect(page.locator('#ggms-gfc-upload-status')).toBeHidden();
     });
   });
 });

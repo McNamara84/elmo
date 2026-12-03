@@ -1,26 +1,33 @@
 import {
-    GFC_EXTENSION_ERROR,
-    validateGfcFileExtension,
     parseGfcFiles,
     extractSections,
     parseRecords,
     Parser,
 } from '../../js/fileUpload.js';
 
-describe('fileUpload.js GFC extension validation', () => {
-    test('validateGfcFileExtension accepts .gfc files', () => {
-        const file = { name: 'model.gfc' };
-        expect(() => validateGfcFileExtension(file)).not.toThrow();
+const HEADER = [
+    'begin_of_head',
+    'modelname Plain',
+    'max_degree 7',
+    'errors no',
+    'end_of_head',
+].join('\n');
+
+describe('fileUpload.js accepts any file name', () => {
+    test('parseGfcFiles reads a file with no extension', async () => {
+        const file = new File([HEADER], 'PlainModel', { type: 'application/octet-stream' });
+        const { header } = await parseGfcFiles(file);
+
+        expect(header.modelname.trim()).toBe('Plain');
+        expect(header.max_degree.trim()).toBe('7');
     });
 
-    test('validateGfcFileExtension rejects non-.gfc files', () => {
-        const file = { name: 'model.txt' };
-        expect(() => validateGfcFileExtension(file)).toThrow(GFC_EXTENSION_ERROR);
-    });
+    test('parseGfcFiles reads a file with a non-gfc extension', async () => {
+        const file = new File([HEADER], 'model.txt', { type: 'text/plain' });
+        const { header } = await parseGfcFiles(file);
 
-    test('parseGfcFiles rejects non-.gfc files before reading', async () => {
-        const file = { name: 'model.csv', size: 0 };
-        await expect(parseGfcFiles(file)).rejects.toThrow(GFC_EXTENSION_ERROR);
+        expect(header.modelname.trim()).toBe('Plain');
+        expect(header.max_degree.trim()).toBe('7');
     });
 });
 

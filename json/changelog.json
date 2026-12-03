@@ -51,6 +51,22 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Features:",
+          "entries": [
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM fills model metadata from a model file with any name, including files with no extension."
+                }
+              ],
+              "editions": [
+                "gem"
+              ]
+            }
+          ]
         }
       ]
     },

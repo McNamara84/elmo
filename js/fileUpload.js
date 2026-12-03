@@ -9,8 +9,6 @@ const GFC_HEADER_KEYS = [
     'tide_system',
 ];
 
-const GFC_EXTENSION_ERROR = 'Please upload a .gfc file or paste the header text into the free text field.';
-
 class Parser {
 
     checkFile(file) {
@@ -86,26 +84,15 @@ class GFCParser extends Parser {
         super();
     }
 
-    validateGfcFileExtension(file) {
-        if (!file) {
-            return;
-        }
-        const { extension } = this.checkFile(file);
-        if (extension !== 'gfc') {
-            throw new Error(GFC_EXTENSION_ERROR);
-        }
-    }
-
     /**
-     * Reads and parses a .gfc file. Oversized files are truncated at 1 MB
-     * (strict=false) so the header can still be extracted.
+     * Reads and parses a model file of any name, including names with no
+     * extension. Oversized files are truncated at 1 MB (strict=false) so the
+     * header can still be extracted. Scanning stops at end_of_head.
      * @param {File} file
      * @returns {Promise<{header: Object, commentSection: string}>}
      */
     async parseGfcFiles(file) {
         try {
-            this.validateGfcFileExtension(file);
-
             // 1. Read the file contents as text (truncate after 1 MB)
             const text = await this.readFile(file, 1, false);
             // 2. Split the text into an array of lines (handling both \r\n and \n)
@@ -266,10 +253,6 @@ class GFCParser extends Parser {
 
 const gfcParser = new GFCParser();
 
-export function validateGfcFileExtension(file) {
-    gfcParser.validateGfcFileExtension(file);
-}
-
 export async function parseGfcFiles(file) {
     return gfcParser.parseGfcFiles(file);
 }
@@ -291,4 +274,4 @@ export function parseRecords(lines) {
     return gfcParser.parseRecords(lines);
 }
 
-export { GFCParser, CSVParser, Parser, GFC_EXTENSION_ERROR };
+export { GFCParser, CSVParser, Parser };
