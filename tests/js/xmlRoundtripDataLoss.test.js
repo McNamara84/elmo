@@ -577,7 +577,7 @@ describe("Contact person added as new author when name doesn't match (regression
 // ─── Relation type matching works with CamelCase ────────────────────────────
 
 describe("Relation type matching with CamelCase option text", () => {
-  test("canonical relation type from the transformed map is passed to the card stack", async () => {
+  test("canonical relation type is passed to the card stack", async () => {
     document.body.innerHTML = `
       <div id="group-relatedwork">
         <div class="row">
@@ -603,20 +603,9 @@ describe("Relation type matching with CamelCase option text", () => {
       </ns:relatedIdentifiers>`);
 
     const xmlDoc = new DOMParser().parseFromString(xml, "application/xml");
-    const transformedDocument = new DOMParser().parseFromString(`
-      <RelatedWorks>
-        <RelatedWork>
-          <Identifier>10.5555/related</Identifier>
-          <Relation><name>IsSupplementTo</name></Relation>
-          <IdentifierType><name>DOI</name></IdentifierType>
-        </RelatedWork>
-      </RelatedWorks>
-    `, "application/xml");
     window.relatedWorkStack = { setRelatedWorks: jest.fn().mockResolvedValue([]) };
 
-    await ctx.processRelatedWorks(xmlDoc, NS_RESOLVER, {
-      transformRelatedWorksDocument: jest.fn().mockResolvedValue(transformedDocument)
-    });
+    await ctx.processRelatedWorks(xmlDoc, NS_RESOLVER);
 
     expect(window.relatedWorkStack.setRelatedWorks).toHaveBeenCalledWith([
       {

@@ -74,8 +74,6 @@ const MSL_KEYWORDS_HTML = loadTemplate('formgroups/mslKeywords.html');
 const FREE_KEYWORDS_HTML = loadTemplate('formgroups/free-keywords.html');
 const DATES_HTML = loadTemplate('formgroups/dates.html');
 const RELATED_WORK_HTML = loadTemplate('formgroups/relatedwork.html');
-const RELATED_WORK_XSLT = loadTemplate('schemas/XSLT/MappingDataCiteRelatedWorksToMap.xslt');
-const RESOURCE_INFORMATION_XSLT = loadTemplate('schemas/XSLT/MappingDataCiteResourceInformationToMap.xslt');
 const RELATED_WORK_CONTROLLER = loadTemplate('js/eventhandlers/formgroups/relatedwork.js').replace(
   /^import .*$/m,
   'const { createRemoveButton, replaceHelpButtonInClonedRows, translateClonedRow } = window;'
@@ -461,19 +459,6 @@ test.describe('XML Upload Mapping Flow', () => {
         const url = typeof input === 'string' ? input : input.toString();
         (window as any).__fetchCalls.push({ url, resolved: url });
 
-        if (url.includes('schemas/XSLT/MappingDataCiteRelatedWorksToMap.xslt')) {
-          return Promise.resolve(new Response(data.relatedWorksXslt, {
-            status: 200,
-            headers: { 'Content-Type': 'application/xml' }
-          }));
-        }
-        if (url.includes('schemas/XSLT/MappingDataCiteResourceInformationToMap.xslt')) {
-          return Promise.resolve(new Response(data.resourceInformationXslt, {
-            status: 200,
-            headers: { 'Content-Type': 'application/xml' }
-          }));
-        }
-        
         // Check if we have mock data for this URL
         for (const [pattern, responseData] of mockDataMap.entries()) {
           if (url.includes(pattern)) {
@@ -521,9 +506,7 @@ test.describe('XML Upload Mapping Flow', () => {
       };
     }, {
       mockData: MOCK_API_DATA,
-      mockThesauri: MOCK_THESAURI_TREE,
-      relatedWorksXslt: RELATED_WORK_XSLT,
-      resourceInformationXslt: RESOURCE_INFORMATION_XSLT
+      mockThesauri: MOCK_THESAURI_TREE
     });
 
     await injectStylesheet(page, 'node_modules/bootstrap/dist/css/bootstrap.min.css');
