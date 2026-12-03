@@ -1,13 +1,17 @@
 const { requireFresh } = require('./utils');
 
+function parseXml(xml) {
+  return new DOMParser().parseFromString(xml, 'application/xml');
+}
+
+function identifierTuples(entries) {
+  return entries.map((entry) => [entry.identifier, entry.relation, entry.identifierType]);
+}
+
 describe('Related Works XML import', () => {
   let mapping;
-  let originalFetch;
-  let originalXSLTProcessor;
 
   beforeEach(() => {
-    originalFetch = global.fetch;
-    originalXSLTProcessor = global.XSLTProcessor;
     document.body.innerHTML = `
       <form id="form-mde">
         <div data-related-work-formgroup>
@@ -20,126 +24,114 @@ describe('Related Works XML import', () => {
     window.ELMO_FEATURES = {};
     window.loadClearInputFields = () => Promise.resolve(() => {});
     mapping = requireFresh('../../js/mappingXmlToInputFields.js');
-    mapping.resetRelatedWorksXsltCache();
   });
 
   afterEach(() => {
-    mapping.resetRelatedWorksXsltCache();
     delete window.relatedWorkStack;
     delete window.usedInstrumentsModule;
     delete window.ELMO_FEATURES;
     delete window.elmo;
-    if (originalXSLTProcessor === undefined) {
-      delete global.XSLTProcessor;
-    } else {
-      global.XSLTProcessor = originalXSLTProcessor;
-    }
-    if (originalFetch === undefined) {
-      delete global.fetch;
-    } else {
-      global.fetch = originalFetch;
-    }
   });
 
-  test('parses the namespace-free internal map into stack entries', () => {
-    const transformedDocument = new DOMParser().parseFromString(`
-      <RelatedWorks>
-        <RelatedWork>
-          <Identifier> 10.1234/one </Identifier>
-          <Relation><name>IsReferencedBy</name></Relation>
-          <IdentifierType><name>DOI</name></IdentifierType>
-        </RelatedWork>
-        <RelatedWork>
-          <Identifier>https://example.org/two</Identifier>
-          <Relation><name>IsDocumentedBy</name></Relation>
-          <IdentifierType><name>URL</name></IdentifierType>
-        </RelatedWork>
-      </RelatedWorks>
-    `, 'application/xml');
+  test('reads default-namespace identifiers in document order', () => {
+    const entries = mapping.readRelatedWorks(parseXml(`
+      <resource xmlns="http://datacite.org/schema/kernel-4">
+        <relatedIdentifiers>
+          <relatedIdentifier relatedIdentifierType="DOI" relationType="IsReferencedBy"> 10.1234/one </relatedIdentifier>
+          <relatedIdentifier relatedIdentifierType="URL" relationType="IsDocumentedBy">https://example.org/a?x=1&amp;y=2</relatedIdentifier>
+        </relatedIdentifiers>
+      </resource>
+    `));
 
-    expect(mapping.parseRelatedWorksMap(transformedDocument)).toEqual([
-      {
-        identifier: '10.1234/one',
-        relation: 'IsReferencedBy',
-        relationId: '',
-        identifierType: 'DOI'
-      },
-      {
-        identifier: 'https://example.org/two',
-        relation: 'IsDocumentedBy',
-        relationId: '',
-        identifierType: 'URL'
-      }
+    expect(identifierTuples(entries)).toEqual([
+      ['10.1234/one', 'IsReferencedBy', 'DOI'],
+      ['https://example.org/a?x=1&y=2', 'IsDocumentedBy', 'URL']
+    ]);
+    expect(entries.every((entry) => entry.relationId === '')).toBe(true);
+  });
+
+  test('reads a prefixed DataCite resource inside an envelope', () => {
+    expect(identifierTuples(mapping.readRelatedWorks(parseXml(`
+      <envelope xmlns:dc="http://datacite.org/schema/kernel-4">
+        <header>ELMO</header>
+        <dc:resource>
+          <dc:relatedIdentifiers>
+            <dc:relatedIdentifier relatedIdentifierType="Handle" relationType="IsSupplementTo">21.11157/example</dc:relatedIdentifier>
+          </dc:relatedIdentifiers>
+        </dc:resource>
+      </envelope>
+    `)))).toEqual([
+      ['21.11157/example', 'IsSupplementTo', 'Handle']
     ]);
   });
 
-  test('loads the stylesheet once and passes the Used Instruments filter parameter', async () => {
-    const stylesheetSource = `
-      <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"></xsl:stylesheet>
+  test('reads a namespace-free legacy document', () => {
+    expect(identifierTuples(mapping.readRelatedWorks(parseXml(`
+      <resource>
+        <relatedIdentifiers>
+          <relatedIdentifier relatedIdentifierType="DOI" relationType="Cites">10.1234/legacy</relatedIdentifier>
+        </relatedIdentifiers>
+      </resource>
+    `)))).toEqual([
+      ['10.1234/legacy', 'Cites', 'DOI']
+    ]);
+  });
+
+  test('reads the DataCite section inside an ICGEM document', () => {
+    expect(identifierTuples(mapping.readRelatedWorks(parseXml(`
+      <icgemMetadata xmlns:dc="http://datacite.org/schema/kernel-4">
+        <gravityFieldModel/>
+        <dc:resource>
+          <dc:relatedIdentifiers>
+            <dc:relatedIdentifier relatedIdentifierType="DOI" relationType="IsSourceOf">10.1234/icgem</dc:relatedIdentifier>
+          </dc:relatedIdentifiers>
+        </dc:resource>
+      </icgemMetadata>
+    `)))).toEqual([
+      ['10.1234/icgem', 'IsSourceOf', 'DOI']
+    ]);
+  });
+
+  test('optionally excludes Used Instruments', () => {
+    const xml = `
+      <resource xmlns="http://datacite.org/schema/kernel-4">
+        <relatedIdentifiers>
+          <relatedIdentifier relatedIdentifierType="Handle" relationType="IsCollectedBy">21.11157/instrument</relatedIdentifier>
+          <relatedIdentifier relatedIdentifierType="DOI" relationType="IsReferencedBy">10.1234/work</relatedIdentifier>
+        </relatedIdentifiers>
+      </resource>
     `;
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: jest.fn().mockResolvedValue(stylesheetSource)
-    });
-    const transformedDocument = new DOMParser().parseFromString(
-      '<RelatedWorks></RelatedWorks>',
-      'application/xml'
-    );
-    const processorInstances = [];
-    global.XSLTProcessor = jest.fn(function () {
-      this.importStylesheet = jest.fn();
-      this.setParameter = jest.fn();
-      this.transformToDocument = jest.fn().mockReturnValue(transformedDocument);
-      processorInstances.push(this);
-    });
-    const sourceDocument = new DOMParser().parseFromString(
-      '<resource xmlns="http://datacite.org/schema/kernel-4"/>',
-      'application/xml'
-    );
+    const document = parseXml(xml);
 
-    await mapping.transformRelatedWorksDocument(sourceDocument, { excludeIsCollectedBy: true });
-    await mapping.transformRelatedWorksDocument(sourceDocument, { excludeIsCollectedBy: false });
-
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect(global.fetch).toHaveBeenCalledWith(
-      'schemas/XSLT/MappingDataCiteRelatedWorksToMap.xslt',
-      { credentials: 'same-origin' }
-    );
-    expect(processorInstances[0].setParameter)
-      .toHaveBeenCalledWith(null, 'excludeIsCollectedBy', 'true');
-    expect(processorInstances[1].setParameter)
-      .toHaveBeenCalledWith(null, 'excludeIsCollectedBy', 'false');
+    expect(identifierTuples(mapping.readRelatedWorks(document))).toEqual([
+      ['21.11157/instrument', 'IsCollectedBy', 'Handle'],
+      ['10.1234/work', 'IsReferencedBy', 'DOI']
+    ]);
+    expect(identifierTuples(mapping.readRelatedWorks(document, { excludeIsCollectedBy: true }))).toEqual([
+      ['10.1234/work', 'IsReferencedBy', 'DOI']
+    ]);
   });
 
-  test('fails clearly when the browser has no XSLT support', async () => {
-    delete global.XSLTProcessor;
-    const sourceDocument = new DOMParser().parseFromString('<resource/>', 'application/xml');
-
-    await expect(mapping.transformRelatedWorksDocument(sourceDocument))
-      .rejects.toThrow('does not support the Related Works XSLT import');
+  test('ignores related identifiers in another namespace', () => {
+    expect(mapping.readRelatedWorks(parseXml(`
+      <metadata xmlns:o="http://example.org/other">
+        <o:relatedIdentifiers>
+          <o:relatedIdentifier relatedIdentifierType="DOI" relationType="Cites">10.1234/other</o:relatedIdentifier>
+        </o:relatedIdentifiers>
+      </metadata>
+    `))).toEqual([]);
   });
 
-  test('transforms before sending one ordered bulk update to the stack', async () => {
-    const sourceDocument = new DOMParser().parseFromString(
-      '<resource xmlns="http://datacite.org/schema/kernel-4"/>',
-      'application/xml'
-    );
-    const transformedDocument = new DOMParser().parseFromString(`
-      <RelatedWorks>
-        <RelatedWork>
-          <Identifier>10.1234/one</Identifier>
-          <Relation><name>IsReferencedBy</name></Relation>
-          <IdentifierType><name>DOI</name></IdentifierType>
-        </RelatedWork>
-        <RelatedWork>
-          <Identifier>10.1234/two</Identifier>
-          <Relation><name>IsDocumentedBy</name></Relation>
-          <IdentifierType><name>DOI</name></IdentifierType>
-        </RelatedWork>
-      </RelatedWorks>
-    `, 'application/xml');
-    const transform = jest.fn().mockResolvedValue(transformedDocument);
+  test('sends one ordered bulk update and leaves IsCollectedBy to Used Instruments', async () => {
+    const sourceDocument = parseXml(`
+      <resource xmlns="http://datacite.org/schema/kernel-4">
+        <relatedIdentifiers>
+          <relatedIdentifier relatedIdentifierType="DOI" relationType="IsReferencedBy">10.1234/one</relatedIdentifier>
+          <relatedIdentifier relatedIdentifierType="Handle" relationType="IsCollectedBy">21.11157/instrument</relatedIdentifier>
+          <relatedIdentifier relatedIdentifierType="DOI" relationType="IsDocumentedBy">10.1234/two</relatedIdentifier>
+        </relatedIdentifiers>
+      </resource>
+    `);
     const onProgress = jest.fn();
     window.ELMO_FEATURES.showUsedInstruments = true;
     window.relatedWorkStack = {
@@ -147,12 +139,10 @@ describe('Related Works XML import', () => {
     };
 
     const entries = await mapping.processRelatedWorks(sourceDocument, jest.fn(), {
-      transformRelatedWorksDocument: transform,
       onProgress,
       batchSize: 25
     });
 
-    expect(transform).toHaveBeenCalledWith(sourceDocument, { excludeIsCollectedBy: true });
     expect(entries.map((entry) => entry.identifier)).toEqual(['10.1234/one', '10.1234/two']);
     expect(window.relatedWorkStack.setRelatedWorks).toHaveBeenCalledTimes(1);
     expect(window.relatedWorkStack.setRelatedWorks).toHaveBeenCalledWith(
@@ -162,38 +152,23 @@ describe('Related Works XML import', () => {
   });
 
   test('clears the Related Works stack if batched card rendering fails', async () => {
-    const sourceDocument = new DOMParser().parseFromString('<resource/>', 'application/xml');
-    const transformedDocument = new DOMParser().parseFromString(`
-      <RelatedWorks>
-        <RelatedWork>
-          <Identifier>10.1234/fails</Identifier>
-          <Relation><name>Cites</name></Relation>
-          <IdentifierType><name>DOI</name></IdentifierType>
-        </RelatedWork>
-      </RelatedWorks>
-    `, 'application/xml');
+    const sourceDocument = parseXml(`
+      <resource>
+        <relatedIdentifiers>
+          <relatedIdentifier relatedIdentifierType="DOI" relationType="Cites">10.1234/fails</relatedIdentifier>
+        </relatedIdentifiers>
+      </resource>
+    `);
     window.relatedWorkStack = {
       setRelatedWorks: jest.fn()
         .mockRejectedValueOnce(new Error('Card rendering failed'))
         .mockReturnValueOnce([])
     };
 
-    await expect(mapping.processRelatedWorks(sourceDocument, jest.fn(), {
-      transformRelatedWorksDocument: jest.fn().mockResolvedValue(transformedDocument)
-    })).rejects.toThrow('Could not render Related Works');
+    await expect(mapping.processRelatedWorks(sourceDocument, jest.fn()))
+      .rejects.toThrow('Could not render Related Works');
 
     expect(window.relatedWorkStack.setRelatedWorks).toHaveBeenLastCalledWith([]);
-  });
-
-  test('does not create partial cards when the XSLT transformation fails', async () => {
-    const sourceDocument = new DOMParser().parseFromString('<resource/>', 'application/xml');
-    window.relatedWorkStack = { setRelatedWorks: jest.fn() };
-
-    await expect(mapping.processRelatedWorks(sourceDocument, jest.fn(), {
-      transformRelatedWorksDocument: jest.fn().mockRejectedValue(new Error('Invalid transform'))
-    })).rejects.toThrow('Invalid transform');
-
-    expect(window.relatedWorkStack.setRelatedWorks).not.toHaveBeenCalled();
   });
 
   test('keeps namespace-free IsCollectedBy identifiers in the Used Instruments path', async () => {
@@ -203,7 +178,7 @@ describe('Related Works XML import', () => {
       loadInstrumentsFromAPI: jest.fn().mockResolvedValue({ dataLoaded: false }),
       upgradeInstrumentTags: jest.fn()
     };
-    const sourceDocument = new DOMParser().parseFromString(`
+    const sourceDocument = parseXml(`
       <resource>
         <relatedIdentifiers>
           <relatedIdentifier relatedIdentifierType="Handle" relationType="IsCollectedBy">
@@ -211,7 +186,7 @@ describe('Related Works XML import', () => {
           </relatedIdentifier>
         </relatedIdentifiers>
       </resource>
-    `, 'application/xml');
+    `);
     const resolver = (prefix) => prefix === 'ns'
       ? 'http://datacite.org/schema/kernel-4'
       : null;
@@ -227,16 +202,14 @@ describe('Related Works XML import', () => {
     delete window.usedInstrumentsModule;
   });
 
-  test('skips the transformation when the Related Works feature is disabled', async () => {
+  test('skips reading when the Related Works feature is disabled', async () => {
     document.body.innerHTML = '<form id="form-mde"></form>';
-    const transform = jest.fn();
 
     await expect(mapping.processRelatedWorks(
-      new DOMParser().parseFromString('<resource/>', 'application/xml'),
-      jest.fn(),
-      { transformRelatedWorksDocument: transform }
+      parseXml('<resource/>'),
+      jest.fn()
     )).resolves.toEqual([]);
 
-    expect(transform).not.toHaveBeenCalled();
+    expect(window.relatedWorkStack).toBeUndefined();
   });
 });
