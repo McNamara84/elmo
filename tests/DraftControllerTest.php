@@ -35,11 +35,7 @@ final class DraftControllerTest extends TestCase
 
     private function startSession(string $id): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
-        session_id($id);
-        session_start();
+        activateSessionId($id);
     }
 
     private function removeDirectory(string $directory): void
@@ -250,6 +246,37 @@ final class DraftControllerTest extends TestCase
         $this->assertSame(200, $status);
         $this->assertSame('Second', $data['payload']['values']['title']);
         $this->assertMatchesRegularExpression('/\\.\\d{6}Z$/', $data['updatedAt']);
+    }
+
+    public function testBrowserSessionIdIsAdoptedWhenTheServerSessionDiffers(): void
+    {
+        $this->startSession('browser-kept');
+        $controller = new DraftController();
+        [$status] = $this->captureResponse(function () use ($controller) {
+            $controller->create([], [
+                'payload' => [
+                    'values' => ['title' => 'Kept'],
+                    'timestamp' => '2024-01-01T00:00:00Z'
+                ]
+            ]);
+        });
+        $this->assertSame(201, $status);
+
+        $this->startSession('server-minted');
+        $_COOKIE[session_name()] = 'browser-kept';
+
+        try {
+            $reloaded = new DraftController();
+            [$latestStatus, $latest] = $this->captureResponse(function () use ($reloaded) {
+                $reloaded->latestForSession();
+            });
+        } finally {
+            unset($_COOKIE[session_name()]);
+        }
+
+        $this->assertSame(200, $latestStatus);
+        $this->assertSame('Kept', $latest['payload']['values']['title']);
+        $this->assertSame('browser-kept', session_id());
     }
 
     public function testDifferentSessionCannotReadDraft(): void

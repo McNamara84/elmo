@@ -11,10 +11,11 @@ if (defined('PHPUNIT_RUNNING')) {
 
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
-session_start();
-ob_start();
 
 $projectRoot = dirname(__DIR__);
+require_once $projectRoot . '/includes/session_manager.php';
+ensureAppSession();
+ob_start();
 
 require_once $projectRoot . '/api/security.php';
 require_once $projectRoot . '/settings.php';
