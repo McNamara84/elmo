@@ -1,15 +1,16 @@
-name: MariaDB base image
+name: checks MariaDB next available patch 
 
 on:
-  pull_request:
+  push:
     branches: [main, dev]
-
+  pull_request:
+    branches: ["**"]
 permissions:
   contents: read
 
 jobs:
   next-patch:
-    name: Next Noble patch
+    name: Checks the next available patch for Noble distribution.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

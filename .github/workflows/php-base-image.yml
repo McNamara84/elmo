@@ -1,15 +1,16 @@
-name: PHP base image
+name: checks next available PHP patch
 
 on:
-  pull_request:
+  push:
     branches: [main, dev]
-
+  pull_request:
+    branches: ["**"]
 permissions:
   contents: read
 
 jobs:
   next-patch:
-    name: Next Apache Trixie patch
+    name: Checks the next available patch for Apache Trixie.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
