@@ -146,7 +146,38 @@ class DoiController
             }
         }
 
+        if (isset($filtered['descriptions']) && is_array($filtered['descriptions'])) {
+            $filtered['descriptions'] = $this->normalizeDescriptions($filtered['descriptions']);
+        }
+
         return $filtered;
+    }
+
+    /**
+     * Normalizes HTML break tags and CRLF/CR line endings in description texts
+     * to plain LF newlines while preserving all other text and HTML entities.
+     *
+     * @param array<mixed> $descriptions
+     * @return array<mixed>
+     */
+    private function normalizeDescriptions(array $descriptions): array
+    {
+        foreach ($descriptions as $index => $entry) {
+            if (is_array($entry) && isset($entry['description']) && is_string($entry['description'])) {
+                $descriptions[$index]['description'] = $this->normalizeDescriptionLineBreaks($entry['description']);
+            }
+        }
+
+        return $descriptions;
+    }
+
+    /**
+     * Converts HTML <br> tags and CRLF/CR sequences into LF newlines.
+     */
+    private function normalizeDescriptionLineBreaks(string $text): string
+    {
+        $normalized = str_replace(["\r\n", "\r"], "\n", $text);
+        return preg_replace('/<br\s*\/?>\n?/i', "\n", $normalized) ?? $normalized;
     }
 
     /**

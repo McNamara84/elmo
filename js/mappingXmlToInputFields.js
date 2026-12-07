@@ -1111,6 +1111,59 @@ function processSpatialTemporalCoverages(xmlDoc, resolver) {
 }
 
 /**
+ * Normalizes HTML break tags and CRLF/CR line endings in imported descriptions
+ * to plain LF newlines without altering other text or HTML entities.
+ * @param {string|null|undefined} text
+ * @returns {string}
+ */
+function normalizeDescriptionLineBreaks(text) {
+  return String(text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/<br\s*\/?>\n?/gi, '\n')
+    .trim();
+}
+
+/**
+ * Recursively extracts plain text from an XML <description> node, converting
+ * XML <br/> child elements into LF newlines while skipping comments/PIs.
+ * @param {Node} node
+ * @returns {string}
+ */
+function extractDescriptionTextRaw(node) {
+  let result = '';
+  let prevWasBr = false;
+  for (const child of node.childNodes) {
+    if (child.nodeType === 1) {
+      if ((child.localName || child.nodeName || '').toLowerCase() === 'br') {
+        result += '\n';
+        prevWasBr = true;
+      } else {
+        result += extractDescriptionTextRaw(child);
+        prevWasBr = false;
+      }
+    } else if (child.nodeType === 3 || child.nodeType === 4) {
+      let chunk = child.nodeValue || '';
+      if (prevWasBr) {
+        chunk = chunk.replace(/^\r?\n/, '');
+        prevWasBr = false;
+      }
+      result += chunk;
+    }
+  }
+  return result;
+}
+
+/**
+ * Extracts normalized plain text from an XML <description> element.
+ * Handles both DataCite <br/> child elements and legacy literal <br> tags.
+ * @param {Node} node
+ * @returns {string}
+ */
+function extractDescriptionText(node) {
+  return normalizeDescriptionLineBreaks(extractDescriptionTextRaw(node));
+}
+
+/**
  * Process descriptions from XML and populate the form
  * @param {Document} xmlDoc - The parsed XML document
  * @param {Function} resolver - The namespace resolver function
@@ -1131,7 +1184,7 @@ function processDescriptions(xmlDoc, resolver) {
   for (let i = 0; i < descriptionNodes.snapshotLength; i++) {
     const descriptionNode = descriptionNodes.snapshotItem(i);
     const descriptionType = descriptionNode.getAttribute("descriptionType");
-    const content = descriptionNode.textContent.trim();
+    const content = extractDescriptionText(descriptionNode);
 
     if (staticMapping[descriptionType]) {
       // Abstract: static field
@@ -1579,6 +1632,8 @@ if (typeof module !== 'undefined' && module.exports) {
         parseRelatedWorksMap,
         resetRelatedWorksXsltCache,
         processUsedInstruments,
+        normalizeDescriptionLineBreaks,
+        extractDescriptionText,
         processDescriptions,
         processRelatedWorks,
         processFunders,
