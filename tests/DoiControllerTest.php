@@ -282,4 +282,42 @@ final class DoiControllerTest extends TestCase
         $this->assertArrayNotHasKey('titleType', $actual['attributes']['titles'][0]);
         $this->assertSame($titleType, $actual['attributes']['titles'][1]['titleType']);
     }
+
+    public function testLookupNormalizesHtmlBreakTagsInDescriptionsWithoutDecodingEntities(): void
+    {
+        $response = [
+            'data' => [
+                'attributes' => [
+                    'doi' => '10.5880/icgem.2023.002',
+                    'descriptions' => [
+                        [
+                            'descriptionType' => 'Abstract',
+                            'description' => "First paragraph.<br><br>Second line.<br/>Third line.<BR />Fourth.<br>\nFifth.\r\n - gaps &gt; 40s (m&lt;20)",
+                        ],
+                        [
+                            'descriptionType' => 'Methods',
+                            'description' => "Step 1.<br><br>Step 2.",
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $controller = $this->createControllerWithMockedFetch([
+            'httpCode' => 200,
+            'body' => json_encode($response, JSON_THROW_ON_ERROR),
+        ]);
+
+        $actual = $controller->lookupPublicDoi('10.5880/icgem.2023.002');
+
+        $this->assertTrue($actual['found']);
+        $this->assertSame(
+            "First paragraph.\n\nSecond line.\nThird line.\nFourth.\nFifth.\n - gaps &gt; 40s (m&lt;20)",
+            $actual['attributes']['descriptions'][0]['description']
+        );
+        $this->assertSame(
+            "Step 1.\n\nStep 2.",
+            $actual['attributes']['descriptions'][1]['description']
+        );
+    }
 }
