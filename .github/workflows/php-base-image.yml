@@ -1,0 +1,54 @@
+name: checks next available PHP patch
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: ["**"]
+permissions:
+  contents: read
+
+jobs:
+  next-patch:
+    name: Checks the next available patch for Apache Trixie.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Check the next patch tag
+        run: |
+          set -euo pipefail
+
+          from=$(grep -E '^FROM php:[0-9]+\.[0-9]+\.[0-9]+-apache-trixie( AS [A-Za-z0-9_.-]+)?$' Dockerfile.web)
+          version=${from#FROM php:}
+          version=${version%%-apache-trixie*}
+          major=${version%%.*}
+          rest=${version#*.}
+          minor=${rest%%.*}
+          patch=${rest#*.}
+          tag="php:${major}.${minor}.$((patch + 1))-apache-trixie"
+
+          echo "Pinned php:${version}-apache-trixie"
+          echo "Inspecting ${tag}"
+
+          if docker buildx imagetools inspect "$tag" >"$RUNNER_TEMP/manifest.txt" 2>"$RUNNER_TEMP/manifest.err"; then
+            echo "::error title=Newer PHP base image::${tag} has a manifest. Bump the FROM line in Dockerfile.web."
+            cat "$RUNNER_TEMP/manifest.txt"
+            exit 1
+          fi
+
+          if grep -Eqi 'not found|manifest unknown|MANIFEST_UNKNOWN' "$RUNNER_TEMP/manifest.err"; then
+            echo "${tag} has no manifest. php:${version}-apache-trixie is still the newest patch."
+            exit 0
+          fi
+
+          echo "::error title=Registry lookup failed::Could not tell whether ${tag} exists."
+          cat "$RUNNER_TEMP/manifest.err"
+          exit 1
