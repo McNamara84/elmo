@@ -26,9 +26,16 @@ jobs:
         run: |
           set -euo pipefail
 
-          from=$(grep -E '^FROM php:[0-9]+\.[0-9]+\.[0-9]+-apache-trixie( AS [A-Za-z0-9_.-]+)?$' Dockerfile.web)
-          version=${from#FROM php:}
-          version=${version%%-apache-trixie*}
+          from=$(grep -E '^FROM php:[0-9]+\.[0-9]+\.[0-9]+-apache-trixie(@sha256:[a-f0-9]{64})?( AS [A-Za-z0-9_.-]+)?$' Dockerfile.web || true)
+          if [[ -z "$from" || "$from" == *$'\n'* ]]; then
+            echo "::error title=PHP base image pin not found::Dockerfile.web needs exactly one FROM php:X.Y.Z-apache-trixie line. A @sha256 digest is ignored."
+            exit 1
+          fi
+
+          reference=${from#FROM php:}
+          reference=${reference%%@*}
+          reference=${reference%% *}
+          version=${reference%%-apache-trixie}
           major=${version%%.*}
           rest=${version#*.}
           minor=${rest%%.*}
