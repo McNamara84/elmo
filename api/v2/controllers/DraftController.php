@@ -104,21 +104,32 @@ class DraftController
             return;
         }
 
-        $forbidden = false;
-        $record = $this->readRecord($sessionId, $draftId, $forbidden);
-        if ($forbidden) {
-            $this->respond(403, ['error' => 'Forbidden']);
-            return;
-        }
+        $path = $this->recordPath($sessionId, $draftId);
+        $created = !is_file($path);
 
-        if (!$record) {
-            $this->respond(404, ['error' => 'Draft not found']);
-            return;
-        }
+        if ($created) {
+            // A draft id retained in browser storage may outlive its PHP
+            // session file. Keep the id, but create an independent draft for
+            // the browser's current session instead of exposing another
+            // session's record or rejecting the autosave.
+            $record = $this->createRecord($draftId, $sessionId, $payload['payload']);
+        } else {
+            $forbidden = false;
+            $record = $this->readRecord($sessionId, $draftId, $forbidden);
+            if ($forbidden) {
+                $this->respond(403, ['error' => 'Forbidden']);
+                return;
+            }
 
-        $record['payload'] = $payload['payload'];
-        $record['updatedAt'] = $this->now();
-        $record['checksum'] = $this->checksum($record['payload']);
+            if (!$record) {
+                $this->respond(404, ['error' => 'Draft not found']);
+                return;
+            }
+
+            $record['payload'] = $payload['payload'];
+            $record['updatedAt'] = $this->now();
+            $record['checksum'] = $this->checksum($record['payload']);
+        }
 
         try {
             $this->persistRecord($record);
@@ -128,7 +139,7 @@ class DraftController
             return;
         }
 
-        $this->respond(200, $this->responseMetadata($record));
+        $this->respond($created ? 201 : 200, $this->responseMetadata($record));
     }
 
     /**
