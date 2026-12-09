@@ -892,4 +892,32 @@ XML;
         $this->assertStringNotContainsString('&#13;', $dataciteXml);
         $this->assertStringContainsString("First paragraph.\n\nSecond paragraph.\nThird line.", $dataciteXml);
     }
+
+    public function testGetResourceAsXmlReplacesLiteralBackslashNInDescriptions(): void
+    {
+        $stmt = $this->connection->prepare(
+            "UPDATE Description SET description = ? WHERE resource_id = ? AND type = 'Abstract'"
+        );
+        $abstract = 'Line one.\\nLine two & more.';
+        $stmt->bind_param('si', $abstract, $this->resourceId);
+        $stmt->execute();
+        $stmt->close();
+
+        $resourceXml = $this->controller->getResourceAsXml($this->connection, $this->resourceId);
+
+        $this->assertStringContainsString('Line one.&#10;Line two &amp; more.', $resourceXml);
+        $this->assertStringNotContainsString('Line one.\\nLine two', $resourceXml);
+
+        $dom = new \DOMDocument();
+        $this->assertTrue($dom->loadXML($resourceXml));
+        $xpath = new \DOMXPath($dom);
+        $node = $xpath->query('//Descriptions/Description/description')->item(0);
+        $this->assertNotNull($node);
+        $this->assertSame("Line one.\nLine two & more.", $node->textContent);
+        $this->assertTrue(
+            !str_contains((string) $node->textContent, '<br')
+            && str_contains($resourceXml, 'Line one.&#10;Line two'),
+            'Visible description text must not contain HTML break tags, and the source line break must be serialized as &#10;.'
+        );
+    }
 }
