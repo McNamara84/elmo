@@ -1,6 +1,6 @@
 import { parseGfcFiles, extractSections, parseRecords } from '../../fileUpload.js';
 
-const GFC_UPLOAD_ERROR = 'Please upload a .gfc file or paste the header text into the free text field.';
+const GFC_UPLOAD_ERROR = 'Please upload a file or paste the header text into the free text field.';
 
 function translateWithFallback(key, fallback) {
     const translate = (window.elmo && typeof window.elmo.translate === 'function')
@@ -194,17 +194,8 @@ function hideGfcUploadModal() {
 }
 
 function handleSelectedGfcFile(file) {
-    const gfcFileInput = $('#input-ggms-gfc-file');
-
     if (!file) {
         setSelectedGfcFilename(null);
-        return;
-    }
-
-    if (!file.name.toLowerCase().endsWith('.gfc')) {
-        gfcFileInput.val('');
-        setSelectedGfcFilename(null);
-        showGfcUploadStatusError();
         return;
     }
 
@@ -218,11 +209,6 @@ function initGfcUploadHandlers() {
         const file = gfcFileInput[0]?.files?.[0];
         const text = $('#textarea-ggms-gfc-header-text').val().trim();
 
-        if (file && !file.name.toLowerCase().endsWith('.gfc')) {
-            showGfcUploadStatusError();
-            return;
-        }
-
         if (!file && !text) {
             showGfcUploadStatusError();
             return;
@@ -235,7 +221,7 @@ function initGfcUploadHandlers() {
             populateParsedFields(header);
             hideGfcUploadModal();
         } catch (error) {
-            console.error('Error filling metadata from GFC:', error);
+            console.error('Error filling metadata from model file:', error);
             showGfcUploadStatusError();
         }
     });
@@ -260,11 +246,6 @@ function initGfcUploadHandlers() {
         const dataTransfer = event.originalEvent?.dataTransfer;
         const file = dataTransfer?.files?.[0];
         if (!file) {
-            return;
-        }
-
-        if (!file.name.toLowerCase().endsWith('.gfc')) {
-            showGfcUploadStatusError();
             return;
         }
 

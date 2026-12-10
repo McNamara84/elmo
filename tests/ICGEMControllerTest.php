@@ -1075,6 +1075,8 @@ final class ICGEMControllerTest extends TestCase
         $this->assertEquals('2002-01-01/2023-12-31', (string)$tmpChildren->temporalCoverage);
         $this->assertEquals('GFZ Potsdam', (string)$tmpChildren->generatingInstitution);
         $this->assertEquals('Release 01', (string)$tmpChildren->release);
+        $this->assertEquals('30', (string)$tmpChildren->temporalResolution);
+        $this->assertEquals('Day', (string)$tmpChildren->temporalResolution->attributes()['uom']);
     }
 
     /**

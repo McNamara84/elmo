@@ -571,4 +571,42 @@ describe("mappingXmlToInputFields helpers", () => {
       longitudeMax: "-115.7",
     });
   });
+
+  test("processDescriptions converts DataCite XML <br/> elements and legacy literal <br> tags to LF without decoding entities", () => {
+    document.body.innerHTML = `
+      <textarea id="input-abstract"></textarea>
+      <div id="collapse-abstract" class="collapse"></div>
+      <textarea id="input-description-Methods"></textarea>
+      <div id="collapse-description-Methods" class="collapse"></div>
+      <textarea id="input-description-Other"></textarea>
+      <div id="collapse-description-Other" class="collapse"></div>
+    `;
+    const $ = createJQuery();
+    $.fn = {};
+    const origAddClass = (el) => ({ addClass: (cls) => el?.classList?.add(cls) });
+    const $withClass = (sel) => {
+      const base = $(sel);
+      return Object.assign(base, origAddClass(base.element));
+    };
+    const ctx = loadMappingModule({ $: $withClass });
+    const nsResolver = (prefix) => prefix === "ns" ? "http://datacite.org/schema/kernel-4" : null;
+
+    const xml =
+      `<ns:resource xmlns:ns="http://datacite.org/schema/kernel-4">` +
+      `  <ns:descriptions>` +
+      `    <ns:description descriptionType="Abstract">First paragraph.<br/><br/>Second line.<br/>\nThird line.<!-- ignored comment -->&lt;br&gt; - gaps &amp;gt; 40s (m &lt; 20)</ns:description>` +
+      `    <ns:description descriptionType="Methods">Line A&#13;\nLine B</ns:description>` +
+      `    <ns:description descriptionType="Other">Legacy &lt;BR /&gt;break.</ns:description>` +
+      `  </ns:descriptions>` +
+      `</ns:resource>`;
+
+    const xmlDoc = new DOMParser().parseFromString(xml, "application/xml");
+    ctx.processDescriptions(xmlDoc, nsResolver);
+
+    expect(document.getElementById("input-abstract").value).toBe(
+      "First paragraph.\n\nSecond line.\nThird line.\n - gaps &gt; 40s (m < 20)"
+    );
+    expect(document.getElementById("input-description-Methods").value).toBe("Line A\nLine B");
+    expect(document.getElementById("input-description-Other").value).toBe("Legacy \nbreak.");
+  });
 });

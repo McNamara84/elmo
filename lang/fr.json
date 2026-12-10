@@ -440,12 +440,12 @@
         "gfcUpload": {
             "uploadButton": "Remplir les champs de métadonnées depuis le fichier modèle",
             "modalTitle": "Télécharger le fichier modèle",
-            "dropZone": "Glissez-déposez un fichier GFC ici",
+            "dropZone": "Glissez-déposez un fichier ici",
             "selectFile": "ou cliquez pour sélectionner un fichier",
             "pasteHeaderLabel": "Ou collez le texte d'en-tête :",
-            "pasteHeaderPlaceholder": "Collez les lignes d'en-tête GFC ici…",
+            "pasteHeaderPlaceholder": "Collez les lignes d'en-tête ici…",
             "fillMetadata": "Remplir les champs de métadonnées depuis le fichier modèle",
-            "errorNoInput": "Veuillez télécharger un fichier .gfc ou coller le texte d'en-tête dans le champ libre."
+            "errorNoInput": "Veuillez télécharger un fichier ou coller le texte d'en-tête dans le champ libre."
         },
         "icgemWrongApp": {
             "title": "Fichier de métadonnées ICGEM détecté",

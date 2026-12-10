@@ -1038,9 +1038,10 @@ class DatasetController
         foreach ($descriptions as $description) {
             // Only include descriptions with valid DataCite types
             if (in_array($description['type'], $validDescriptionTypes)) {
+                $descriptionText = str_replace(["\r\n", "\r"], "\n", (string) $description['description']);
                 $descriptionXml = $descriptionsXml->addChild('Description');
                 $descriptionXml->addChild('type', htmlspecialchars($description['type']));
-                $descriptionXml->addChild('description', htmlspecialchars($description['description']));
+                $descriptionXml->addChild('description', htmlspecialchars($descriptionText));
             }
         }
 

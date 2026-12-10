@@ -49,6 +49,33 @@
                   "number": 1322
                 }
               ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM writes the temporal resolution unit as Day."
+                }
+              ],
+              "editions": [
+                "gem"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Features:",
+          "entries": [
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM fills model metadata from a model file with any name, including files with no extension."
+                }
+              ],
+              "editions": [
+                "gem"
+              ]
             }
           ]
         }

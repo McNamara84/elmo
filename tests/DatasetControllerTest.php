@@ -871,4 +871,25 @@ XML;
         $this->assertSame('alt', trim($titles->item(3)->textContent));
         $this->assertSame('AlternativeTitle', $titles->item(3)->getAttribute('titleType'));
     }
+
+    public function testGetResourceAsXmlNormalizesDescriptionCrLfToLf(): void
+    {
+        $stmt = $this->connection->prepare(
+            "UPDATE Description SET description = ? WHERE resource_id = ? AND type = 'Abstract'"
+        );
+        $crlfAbstract = "First paragraph.\r\n\r\nSecond paragraph.\rThird line.";
+        $stmt->bind_param('si', $crlfAbstract, $this->resourceId);
+        $stmt->execute();
+        $stmt->close();
+
+        $resourceXml = $this->controller->getResourceAsXml($this->connection, $this->resourceId);
+
+        $this->assertStringNotContainsString('&#13;', $resourceXml);
+        $this->assertStringNotContainsString("\r", $resourceXml);
+        $this->assertStringContainsString("First paragraph.\n\nSecond paragraph.\nThird line.", $resourceXml);
+
+        $dataciteXml = $this->controller->transformResourceXmlString($resourceXml, 'datacite');
+        $this->assertStringNotContainsString('&#13;', $dataciteXml);
+        $this->assertStringContainsString("First paragraph.\n\nSecond paragraph.\nThird line.", $dataciteXml);
+    }
 }
