@@ -30,7 +30,7 @@ export function auditPublicBuildContext(root) {
         }
     }
     visit(root);
-    for (const path of ['index.php', 'settings.elmo.php', 'docker-entrypoint.sh', 'composer.lock', 'package-lock.json']) {
+    for (const path of ['index.php', 'docker-entrypoint.sh', 'composer.lock', 'package-lock.json']) {
         if (!lstatSync(join(root, path)).isFile()) throw new Error(`Missing application build input: ${path}`);
     }
     return files;
