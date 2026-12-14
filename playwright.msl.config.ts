@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * Usage:  npx playwright test --config=playwright.msl.config.ts
  *
- * Applies MSL settings to settings.php once (via the setup project), then
+ * Writes the MSL variant lock once (via the setup project), then
  * runs all MSL tests in parallel across multiple workers for fast local feedback.
  *
  * TEST SCOPE:
@@ -17,6 +17,7 @@ const BASE_URL = process.env.BASE_URL ?? 'http://localhost:8080/';
 
 export default defineConfig({
   testDir: './tests/playwright',
+  globalTeardown: './tests/playwright/setup/remove-variant-lock.ts',
   fullyParallel: true,
   workers: undefined,
   forbidOnly: !!process.env.CI,

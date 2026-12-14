@@ -73,7 +73,6 @@ function elmoFileNameViolation(string $path): ?string
 function elmoFileNameCheckIsExcluded(string $path): bool
 {
     $excludedFiles = [
-        'settings.elmo.php',
         'jest.config.js',
     ];
 

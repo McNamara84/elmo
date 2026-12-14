@@ -14,14 +14,14 @@
     "@axe-core/playwright": "^4.14.0",
     "@babel/core": "^8.0.7",
     "@babel/preset-env": "^8.0.7",
-    "@playwright/test": "^1.64.1",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.5",
     "babel-jest": "^30.5.2",
     "c8": "^12.0.0",
     "fast-xml-parser": "^5.11.2",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
-    "playwright": "^1.64.1"
+    "playwright": "^1.65.1"
   },
   "scripts": {
     "test": "jest",
@@ -41,6 +41,10 @@
     }
   },
   "engines": {
-    "node": "^24.22.0 || >=26.12.0"
+    "node": ">=26.12.0"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "@scarf/scarf": false
   }
 }

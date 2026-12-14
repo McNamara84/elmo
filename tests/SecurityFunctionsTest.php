@@ -15,10 +15,7 @@ class SecurityFunctionsTest extends TestCase
 {
     protected function setUp(): void
     {
-        // Initialize session for CSRF tests
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        ensureAppSession();
         
         // Clean up session before each test
         $_SESSION = [];
@@ -390,9 +387,7 @@ class SecurityFunctionsTest extends TestCase
             checkSessionRateLimit('feedback', 3, RATE_LIMIT_WINDOW_SECONDS)
         );
         
-        session_write_close();
-        session_id('other-session-id');
-        session_start();
+        activateSessionId('other-session-id');
         $_SESSION = [];
         
         $this->assertTrue(

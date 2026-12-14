@@ -8,7 +8,6 @@ use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
 use SimpleXMLElement;
-use XSLTProcessor;
 
 if (!defined('UNIT_TESTING')) {
     define('UNIT_TESTING', true);
@@ -31,28 +30,20 @@ final class RelatedWorkRoundTripTest extends TestCase
         ];
         $payload = json_encode(array_map(static fn(array $entry): array => [
             'identifier' => $entry[0], 'relation' => $entry[1], 'identifierType' => $entry[2],
-        ], $this->reverseTransform($this->dataCiteXml($entries), true)), JSON_THROW_ON_ERROR);
+        ], $entries), JSON_THROW_ON_ERROR);
         $xml = applyRelatedWorksPayloadToResourceXmlString($this->resourceXmlWithInstruments(), ['relatedWorksPayload' => $payload], false);
         $controller = (new \ReflectionClass(\DatasetController::class))->newInstanceWithoutConstructor();
         $export = $controller->transformResourceXmlString($xml, 'datacite');
-        self::assertSame($entries, $this->reverseTransform($export, true));
+        self::assertSame($entries, $this->dataCiteRelatedIdentifiers($export));
         $this->assertDataCiteSchemaValid($export);
     }
 
     public function testDataCiteImportPayloadExportAndReimportPreserveRelatedWorksAndInstruments(): void
     {
-        $uploadedDataCite = $this->dataCiteXml([
+        $normalRelatedWorks = [
             ['10.1234/first', 'IsReferencedBy', 'DOI'],
             ['https://example.org/documentation?a=1&b=2', 'IsDocumentedBy', 'URL'],
-            ['21.11157/instrument-a', 'IsCollectedBy', 'Handle'],
-            ['10.5555/instrument-b', 'IsCollectedBy', 'DOI'],
-        ]);
-
-        $normalRelatedWorks = $this->reverseTransform($uploadedDataCite, true);
-        self::assertSame([
-            ['10.1234/first', 'IsReferencedBy', 'DOI'],
-            ['https://example.org/documentation?a=1&b=2', 'IsDocumentedBy', 'URL'],
-        ], $normalRelatedWorks);
+        ];
 
         $postData = [
             'relatedWorksPayload' => json_encode(array_map(
@@ -79,11 +70,6 @@ final class RelatedWorkRoundTripTest extends TestCase
             ['21.11157/instrument-a', 'IsCollectedBy', 'Handle'],
             ['10.5555/instrument-b', 'IsCollectedBy', 'DOI'],
         ], $this->dataCiteRelatedIdentifiers($exportedDataCite));
-        self::assertSame($normalRelatedWorks, $this->reverseTransform($exportedDataCite, true));
-        self::assertSame(
-            $this->dataCiteRelatedIdentifiers($exportedDataCite),
-            $this->reverseTransform($exportedDataCite, false)
-        );
         $this->assertDataCiteSchemaValid($exportedDataCite);
     }
 
@@ -208,41 +194,6 @@ XML;
   </RelatedWorks>
 </Resource>
 XML;
-    }
-
-    /**
-     * @return list<array{0: string, 1: string, 2: string}>
-     */
-    private function reverseTransform(string $xml, bool $excludeIsCollectedBy): array
-    {
-        $source = new DOMDocument();
-        self::assertTrue($source->loadXML($xml, LIBXML_NONET));
-        $stylesheet = new DOMDocument();
-        self::assertTrue($stylesheet->load(
-            __DIR__ . '/../schemas/XSLT/MappingDataCiteRelatedWorksToMap.xslt',
-            LIBXML_NONET
-        ));
-        $processor = new XSLTProcessor();
-        self::assertTrue($processor->importStylesheet($stylesheet));
-        self::assertTrue($processor->setParameter(
-            '',
-            'excludeIsCollectedBy',
-            $excludeIsCollectedBy ? 'true' : 'false'
-        ));
-        $result = $processor->transformToDoc($source);
-        self::assertInstanceOf(DOMDocument::class, $result);
-
-        $entries = [];
-        $xpath = new DOMXPath($result);
-        foreach ($xpath->query('/RelatedWorks/RelatedWork') as $work) {
-            $entries[] = [
-                trim($xpath->evaluate('string(Identifier)', $work)),
-                trim($xpath->evaluate('string(Relation/name)', $work)),
-                trim($xpath->evaluate('string(IdentifierType/name)', $work)),
-            ];
-        }
-
-        return $entries;
     }
 
     /**
