@@ -65,7 +65,7 @@ function testGfzSmtpConnectivity(): bool
 /**
  * Normalize a recipient definition into a list of address/name pairs.
  *
- * @param string|array<mixed> $recipients Single address, address/name pair, or a list of either.
+ * @param mixed $recipients Must be a single address, address/name pair, or a list of either.
  * @return array<int, array{address: string, name: string}>
  *
  * @throws InvalidArgumentException When no usable address is present.
@@ -74,7 +74,7 @@ function normalizeElmoMailRecipients($recipients): array
 {
     if (is_string($recipients)) {
         $recipients = [['address' => $recipients]];
-    } elseif (isset($recipients['address'])) {
+    } elseif (is_array($recipients) && isset($recipients['address'])) {
         $recipients = [$recipients];
     }
 
@@ -145,11 +145,17 @@ function createElmoMailer(): PHPMailer
  * @param array{subject?: string, html?: string, text?: string, fromName?: string, replyTo?: array{name: string, address: string}, logLabel?: string} $text
  * @param string|array<mixed> $to
  * @param array<string, mixed> $settings
+ * @param PHPMailer|null $mail A fresh, preconfigured transport, or null to use the configured GFZ SMTP server.
  *
  * @throws RuntimeException When the payload is missing for an XML attachment, or delivery fails.
  */
-function sendElmoMail(array $generated, array $text, string|array $to, array $settings): void
-{
+function sendElmoMail(
+    array $generated,
+    array $text,
+    string|array $to,
+    array $settings,
+    ?PHPMailer $mail = null
+): void {
     global $smtpSender;
 
     $text['html'] = trim((string) ($text['html'] ?? ''));
@@ -190,11 +196,13 @@ function sendElmoMail(array $generated, array $text, string|array $to, array $se
             return;
         }
 
-        if (!testGfzSmtpConnectivity()) {
-            throw new RuntimeException('GFZ SMTP Server nicht erreichbar. Siehe Logs für Details.');
+        if ($mail === null) {
+            if (!testGfzSmtpConnectivity()) {
+                throw new RuntimeException('GFZ SMTP Server nicht erreichbar. Siehe Logs für Details.');
+            }
+            $mail = createElmoMailer();
         }
 
-        $mail = createElmoMailer();
         populateElmoMail($mail, $smtpSender, $text, $recipients, $attachments);
 
         error_log("Mail: sending '{$logLabel}' to {$addressList}");
@@ -210,7 +218,7 @@ function sendElmoMail(array $generated, array $text, string|array $to, array $se
  *
  * @param array{subject: string, html: string, text?: string, fromName?: string, replyTo?: array{name: string, address: string}} $text
  * @param array<int, array{address: string, name: string}> $recipients
- * @param array<int, array{filename: string, content?: string, path?: string}> $attachments
+ * @param array<int, array{filename?: string, content?: string, path?: string}> $attachments
  */
 function populateElmoMail(PHPMailer $mail, string $sender, array $text, array $recipients, array $attachments): void
 {
@@ -475,8 +483,8 @@ function sendResearcherConfirmationEmails(array $researcherConfirmationData, arr
     }
 
     $title = trim((string) ($researcherConfirmationData['title'] ?? ''));
-    $contacts = $researcherConfirmationData['contacts'] ?? [];
-    $invalidContacts = $researcherConfirmationData['invalidContacts'] ?? [];
+    $contacts = $researcherConfirmationData['contacts'] ?? null;
+    $invalidContacts = $researcherConfirmationData['invalidContacts'] ?? null;
 
     $queue = [];
     foreach (array_merge(

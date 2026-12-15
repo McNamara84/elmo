@@ -72,19 +72,39 @@ final class SubmissionMailTest extends TestCase
         self::assertSame(['firstCreatorName' => '', 'mainTitle' => ''], readSubmissionMetadata($xml));
     }
 
-    private function compose(array $text, array $attachments = []): PHPMailer
+    public function testEmptyXmlKeepsCuratorAndConfirmationDefaultsSeparate(): void
     {
-        $mail = new PHPMailer(true);
+        $data = collectDataServicesMailDataFromXml('');
+        self::assertSame(['firstCreatorName' => '', 'mainTitle' => ''], $data['submissionMetadata']);
+        self::assertSame(['title' => '', 'contacts' => [], 'invalidContacts' => []], $data['researcherConfirmationData']);
+    }
+
+    private function compose(array $text, array $generated = []): PHPMailer
+    {
+        // PHPMailer::send() still builds the full MIME message. Stop at network delivery.
+        $mail = new class (true) extends PHPMailer {
+            public bool $prepared = false;
+
+            public function postSend(): bool
+            {
+                $this->prepared = true;
+                return true;
+            }
+        };
         $mail->isSMTP();
         $mail->CharSet = 'UTF-8';
-        populateElmoMail(
-            $mail,
-            'elmo@example.org',
-            $text,
-            normalizeElmoMailRecipients('curation@example.org'),
-            $attachments
-        );
-        self::assertTrue($mail->preSend());
+        $previousSender = $GLOBALS['smtpSender'] ?? null;
+        $GLOBALS['smtpSender'] = 'elmo@example.org';
+        try {
+            sendElmoMail($generated, $text, ['address' => 'curation@example.org'], [], $mail);
+        } finally {
+            if ($previousSender === null) {
+                unset($GLOBALS['smtpSender']);
+            } else {
+                $GLOBALS['smtpSender'] = $previousSender;
+            }
+        }
+        self::assertTrue($mail->prepared);
         return $mail;
     }
 
@@ -121,7 +141,9 @@ final class SubmissionMailTest extends TestCase
             </iso>
         </envelope>';
         $generated = ['resourceId' => 42] + collectDataServicesMailDataFromXml($xml);
-        $mail = $this->compose(generateEmailText($generated, ['urgencyWeeks' => 2], $contact));
+        $generated['filename'] = 'metadata42.xml';
+        $generated['payload'] = $xml;
+        $mail = $this->compose(generateEmailText($generated, ['urgencyWeeks' => 2], $contact), $generated);
 
         self::assertSame('42 Anna Müller Alpendaten 2026', $mail->Subject);
         self::assertStringStartsWith(
@@ -137,7 +159,10 @@ final class SubmissionMailTest extends TestCase
         self::assertSame('ELMO XML Submission System', $mail->FromName);
         self::assertSame([['curation@example.org', '']], $mail->getToAddresses());
         self::assertSame([['anna.mueller@example.org', 'Anna Müller']], $mail->getReplyToAddresses());
+        self::assertCount(1, $mail->getAttachments());
+        self::assertStringNotContainsString('und die Datenbeschreibung', $mail->AltBody);
         $mime = $mail->getSentMIMEMessage();
+        self::assertStringContainsString('metadata42.xml', $mime);
         self::assertSame(1, preg_match_all('/^Reply-To:/mi', $mime));
         self::assertMatchesRegularExpression('/^Reply-To: .*<anna\.mueller@example\.org>/mi', $mime);
     }
@@ -238,11 +263,11 @@ final class SubmissionMailTest extends TestCase
             self::assertSame([['filename' => 'data-description.pdf', 'path' => $path]], $attachments);
             $generated = [
                 'resourceId' => 42, 'attachments' => $attachments,
+                'filename' => 'metadata42-Ng-Alpendaten.xml', 'payload' => $xml,
                 'submissionMetadata' => ['firstCreatorName' => 'Ng', 'mainTitle' => 'Alpendaten'],
             ];
             $text = generateEmailText($generated, [], ['name' => 'Ng', 'address' => 'ng@example.org']);
-            $attachments[] = ['filename' => 'metadata42-Ng-Alpendaten.xml', 'content' => $xml];
-            $mail = $this->compose($text, $attachments);
+            $mail = $this->compose($text, $generated);
             $mime = $mail->getSentMIMEMessage();
 
             self::assertStringContainsString('und die Datenbeschreibung', $mail->AltBody);
@@ -270,6 +295,37 @@ final class SubmissionMailTest extends TestCase
         } finally {
             $_FILES = $original;
         }
+    }
+
+    public static function invalidMailInputs(): iterable
+    {
+        yield 'unnamed attachment' => [['attachments' => [['content' => 'data']]], 'requires a filename'];
+        yield 'missing content' => [['attachments' => [['filename' => 'data.pdf']]], 'neither content nor path'];
+        yield 'missing XML' => [['filename' => 'metadata.xml', 'payload' => '  '], 'XML payload is empty'];
+    }
+
+    #[DataProvider('invalidMailInputs')]
+    public function testIncompleteAttachmentsPreventDelivery(array $generated, string $reason): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($reason);
+        $this->compose(['subject' => 'Test', 'html' => '<p>Test</p>'], $generated);
+    }
+
+    public function testSkippedMailDoesNotAttemptDeliveryOrRequireARecipient(): void
+    {
+        $text = generateEmailText([], ['showGGMsProperties' => true, 'doi' => '10.5880/example'], [
+            'name' => 'Anna Müller', 'address' => 'anna@example.org',
+        ]);
+        self::assertSame('', $text['html']);
+        sendElmoMail([], $text, [], []);
+    }
+
+    public function testEmptySubjectIsRejectedBeforeSimulation(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('requires a subject');
+        sendElmoMail([], ['subject' => ' ', 'html' => '<p>Test</p>'], 'curation@example.org', ['simulateEmail' => true]);
     }
 
     public static function rejectedUploads(): iterable
