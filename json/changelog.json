@@ -2,6 +2,62 @@
   "currentVersion": "2.2.1",
   "releases": [
     {
+      "version": "2.3.0dev",
+      "date": "2026-XX-XX",
+      "sections": [
+        {
+          "title": "Features:",
+          "entries": [
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "Submission emails to GFZ Data Services now show the resource ID, contact name and dataset title in the subject. The first creator and the contact appear at the top of the message. Replies go to the first valid contact among creators or, if needed, among contributors. Data descriptions are attached as "
+                },
+                {
+                  "type": "code",
+                  "value": "data-description.pdf"
+                },
+                {
+                  "type": "text",
+                  "value": ", "
+                },
+                {
+                  "type": "code",
+                  "value": "data-description.doc"
+                },
+                {
+                  "type": "text",
+                  "value": " or "
+                },
+                {
+                  "type": "code",
+                  "value": "data-description.docx"
+                },
+                {
+                  "type": "text",
+                  "value": "."
+                }
+              ],
+              "editions": [
+                "all"
+              ],
+              "references": [
+                {
+                  "type": "issue",
+                  "number": 1347
+                },
+                {
+                  "type": "issue",
+                  "number": 1348
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.2.2",
       "date": "2026-XX-XX",
       "sections": [
