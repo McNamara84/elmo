@@ -64,7 +64,8 @@ try {
     $allowContactInstitution = $contactInstitutionEnv === false
         ? resolveFeatureToggle($showContactInstitution ?? null, false)
         : filter_var($contactInstitutionEnv, FILTER_VALIDATE_BOOLEAN);
-    if (!validateSubmittedContact($_POST, $allowContactInstitution)) {
+    $submissionContact = resolveSubmittedContact($_POST, $allowContactInstitution);
+    if ($submissionContact === null) {
         ob_clean();
         http_response_code(422);
         header('Content-Type: application/json');
@@ -117,7 +118,8 @@ try {
     // step 2: generate an XML file for the saved resource
     $generated = generateFile((int) $resource_id, $_POST, $settings);
     // step 3: send the generated XML file to the designated submission address
-    sendElmoMail($generated, generateEmailText($generated, $settings), $settings['xmlSubmitAddress'], $settings);
+    $submissionMail = generateEmailText($generated, $settings, $submissionContact);
+    sendElmoMail($generated, $submissionMail, $settings['xmlSubmitAddress'], $settings);
 
     // ICGEM-only track: generate and save the file in ICGEM schema to the ICGEM email
     if ($settings['showGGMsProperties']) {

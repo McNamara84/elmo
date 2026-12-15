@@ -142,7 +142,7 @@ function createElmoMailer(): PHPMailer
  * filename is set.
  *
  * @param array<string, mixed> $generated
- * @param array{subject?: string, html?: string, text?: string, fromName?: string} $text
+ * @param array{subject?: string, html?: string, text?: string, fromName?: string, replyTo?: array{name: string, address: string}, logLabel?: string} $text
  * @param string|array<mixed> $to
  * @param array<string, mixed> $settings
  *
@@ -152,8 +152,8 @@ function sendElmoMail(array $generated, array $text, string|array $to, array $se
 {
     global $smtpSender;
 
-    $html = trim((string) ($text['html'] ?? ''));
-    if ($html === '') {
+    $text['html'] = trim((string) ($text['html'] ?? ''));
+    if ($text['html'] === '') {
         return;
     }
 
@@ -162,11 +162,12 @@ function sendElmoMail(array $generated, array $text, string|array $to, array $se
     $simulate = (bool) ($settings['simulateEmail'] ?? false);
 
     try {
-        $subject = trim((string) ($text['subject'] ?? ''));
-        if ($subject === '') {
+        $text['subject'] = trim((string) ($text['subject'] ?? ''));
+        if ($text['subject'] === '') {
             throw new InvalidArgumentException('Mail message requires a subject.');
         }
 
+        $logLabel = $text['logLabel'] ?? $text['subject'];
         $recipients = normalizeElmoMailRecipients($to);
         $addressList = implode(', ', array_column($recipients, 'address'));
 
@@ -182,7 +183,7 @@ function sendElmoMail(array $generated, array $text, string|array $to, array $se
         }
 
         if ($simulate) {
-            error_log("Mail SIMULATED: '{$subject}' to {$addressList} if you see this in production, check the SIMULATE_EMAIL setting variable.");
+            error_log("Mail SIMULATED: '{$logLabel}' to {$addressList} if you see this in production, check the SIMULATE_EMAIL setting variable.");
             if ($payload !== null && trim((string) $payload) !== '') {
                 error_log("sendElmoMail: Payload (SIMULATION):\n" . $payload);
             }
@@ -194,45 +195,61 @@ function sendElmoMail(array $generated, array $text, string|array $to, array $se
         }
 
         $mail = createElmoMailer();
-        $mail->setFrom($smtpSender, (string) ($text['fromName'] ?? 'ELMO System'));
+        populateElmoMail($mail, $smtpSender, $text, $recipients, $attachments);
 
-        foreach ($recipients as $recipient) {
-            $mail->addAddress($recipient['address'], $recipient['name']);
-        }
-
-        $replyTo = trim((string) $smtpSender);
-        if (filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
-            $mail->addReplyTo($replyTo, 'ELMO System');
-        }
-
-        foreach ($attachments as $attachment) {
-            $attachmentName = trim((string) ($attachment['filename'] ?? ''));
-            if ($attachmentName === '') {
-                throw new InvalidArgumentException('Mail attachment requires a filename.');
-            }
-
-            if (isset($attachment['content'])) {
-                $mail->addStringAttachment((string) $attachment['content'], $attachmentName);
-            } elseif (isset($attachment['path'])) {
-                $mail->addAttachment((string) $attachment['path'], $attachmentName);
-            } else {
-                throw new InvalidArgumentException("Mail attachment '{$attachmentName}' has neither content nor path.");
-            }
-
-            error_log("Mail attachment added: {$attachmentName}");
-        }
-
-        $mail->isHTML(true);
-        $mail->Subject = $subject;
-        $mail->Body = $html;
-        $mail->AltBody = (string) ($text['text'] ?? strip_tags($html));
-
-        error_log("Mail: sending '{$subject}' to {$addressList}");
+        error_log("Mail: sending '{$logLabel}' to {$addressList}");
         $mail->send();
-        error_log("Mail: '{$subject}' sent to {$addressList}");
+        error_log("Mail: '{$logLabel}' sent to {$addressList}");
     } catch (Throwable $e) {
         throw new RuntimeException('sendElmoMail: ' . $e->getMessage(), 0, $e);
     }
+}
+
+/**
+ * Assemble a message without connecting to SMTP.
+ *
+ * @param array{subject: string, html: string, text?: string, fromName?: string, replyTo?: array{name: string, address: string}} $text
+ * @param array<int, array{address: string, name: string}> $recipients
+ * @param array<int, array{filename: string, content?: string, path?: string}> $attachments
+ */
+function populateElmoMail(PHPMailer $mail, string $sender, array $text, array $recipients, array $attachments): void
+{
+    $mail->setFrom($sender, $text['fromName'] ?? 'ELMO System');
+
+    foreach ($recipients as $recipient) {
+        $mail->addAddress($recipient['address'], $recipient['name']);
+    }
+
+    $replyTo = $text['replyTo'] ?? ['address' => $sender, 'name' => 'ELMO System'];
+    $mail->addReplyTo($replyTo['address'], $replyTo['name']);
+
+    foreach ($attachments as $attachment) {
+        $attachmentName = trim((string) ($attachment['filename'] ?? ''));
+        if ($attachmentName === '') {
+            throw new InvalidArgumentException('Mail attachment requires a filename.');
+        }
+
+        if (isset($attachment['content'])) {
+            $mail->addStringAttachment((string) $attachment['content'], $attachmentName);
+        } elseif (isset($attachment['path'])) {
+            $mail->addAttachment((string) $attachment['path'], $attachmentName);
+        } else {
+            throw new InvalidArgumentException("Mail attachment '{$attachmentName}' has neither content nor path.");
+        }
+
+        error_log("Mail attachment added: {$attachmentName}");
+    }
+
+    $mail->isHTML(true);
+    $mail->Subject = $text['subject'];
+    $mail->Body = $text['html'];
+    $mail->AltBody = $text['text'] ?? strip_tags($text['html']);
+}
+
+/** Keep user-supplied names and titles on one line in both headers and bodies. */
+function submissionMailLine(string $value): string
+{
+    return trim(preg_replace('/[\s\p{Cc}]+/u', ' ', $value) ?? '');
 }
 
 /**
@@ -240,9 +257,10 @@ function sendElmoMail(array $generated, array $text, string|array $to, array $se
  *
  * @param array<string, mixed> $generated
  * @param array<string, mixed> $settings
- * @return array{subject: string, html: string, text: string, fromName: string}
+ * @param array{name: string, address: string} $contact Validated contact in form order.
+ * @return array{subject: string, html: string, text: string, fromName: string, replyTo?: array{name: string, address: string}, logLabel?: string}
  */
-function generateEmailText(array $generated, array $settings = []): array
+function generateEmailText(array $generated, array $settings, array $contact): array
 {
     $settings = resolveFileGenerationSettings(['doi' => $settings['doi'] ?? ''], $settings);
 
@@ -258,6 +276,10 @@ function generateEmailText(array $generated, array $settings = []): array
     }
 
     $resourceId = $generated['resourceId'] ?? '';
+    $metadata = $generated['submissionMetadata'] ?? [];
+    $firstCreator = submissionMailLine($metadata['firstCreatorName'] ?? '');
+    $mainTitle = submissionMailLine($metadata['mainTitle'] ?? '');
+    $contactName = submissionMailLine($contact['name']);
     $urgencyWeeks = $settings['urgencyWeeks'] ?? null;
     $dataUrl = (string) ($settings['dataUrl'] ?? '');
     $contactEmails = array_column($generated['researcherConfirmationData']['contacts'] ?? [], 'email');
@@ -312,8 +334,16 @@ function generateEmailText(array $generated, array $settings = []): array
         $plainBody .= $gemNote['text'];
     }
 
+    $firstCreatorHtml = htmlspecialchars($firstCreator, ENT_QUOTES, 'UTF-8');
+    $contactNameHtml = htmlspecialchars($contactName, ENT_QUOTES, 'UTF-8');
+    $htmlBody = "<p><strong>Erstautor:</strong> {$firstCreatorHtml}<br>"
+        . "<strong>Kontaktperson:</strong> {$contactNameHtml}</p>" . $htmlBody;
+    $plainBody = "Erstautor: {$firstCreator}\nKontaktperson: {$contactName}\n\n" . $plainBody;
+
     return [
-        'subject' => "Neue ELMO Metadaten-Einreichung (ID: {$resourceId}, Priorität: {$priorityText})",
+        'subject' => trim("{$resourceId} {$contactName} {$mainTitle}"),
+        'logLabel' => "ELMO submission (ID: {$resourceId})",
+        'replyTo' => ['name' => $contactName, 'address' => $contact['address']],
         'html' => $htmlBody,
         'text' => $plainBody,
         'fromName' => 'ELMO XML Submission System',
