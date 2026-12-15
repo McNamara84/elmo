@@ -100,6 +100,17 @@ function emptyGeneratedFile(int $resourceId): array
     ];
 }
 
+/** Derive both the allowed format and the attachment name from the detected MIME type. */
+function buildDataDescriptionFilename(string $mimeType): string
+{
+    return match ($mimeType) {
+        'application/pdf' => 'data-description.pdf',
+        'application/msword' => 'data-description.doc',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'data-description.docx',
+        default => throw new RuntimeException('Invalid file type. Only PDF, DOC, and DOCX files are allowed.'),
+    };
+}
+
 /**
  * Optional data-description upload for the Data Services mail.
  *
@@ -107,31 +118,20 @@ function emptyGeneratedFile(int $resourceId): array
  *
  * @throws RuntimeException When the upload is the wrong type or too large.
  */
-function collectDataDescriptionAttachments(int $resourceId): array
+function collectDataDescriptionAttachments(): array
 {
     if (!isset($_FILES['dataDescription']) || $_FILES['dataDescription']['error'] !== UPLOAD_ERR_OK) {
         return [];
     }
 
     $uploadedFile = $_FILES['dataDescription'];
-    $fileType = mime_content_type($uploadedFile['tmp_name']);
-    $allowedTypes = [
-        'application/pdf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ];
-
-    if (!in_array($fileType, $allowedTypes, true)) {
-        throw new RuntimeException('Invalid file type. Only PDF, DOC, and DOCX files are allowed.');
-    }
+    $filename = buildDataDescriptionFilename((string) mime_content_type($uploadedFile['tmp_name']));
     if ($uploadedFile['size'] > 10 * 1024 * 1024) {
         throw new RuntimeException('File size exceeds maximum limit of 10MB.');
     }
 
-    $fileExtension = strtolower(pathinfo($uploadedFile['name'], PATHINFO_EXTENSION));
-
     return [[
-        'filename' => 'data_description_' . $resourceId . '.' . $fileExtension,
+        'filename' => $filename,
         'path' => $uploadedFile['tmp_name'],
     ]];
 }
@@ -430,7 +430,7 @@ function generateFile(int $resourceId, array $postData, array $settings = []): a
         $mailData = collectDataServicesMailDataFromXml($xmlContent);
         $generated['submissionMetadata'] = $mailData['submissionMetadata'];
         $generated['researcherConfirmationData'] = $mailData['researcherConfirmationData'];
-        $generated['attachments'] = collectDataDescriptionAttachments($resourceId);
+        $generated['attachments'] = collectDataDescriptionAttachments();
 
         return $generated;
     } catch (Throwable $e) {

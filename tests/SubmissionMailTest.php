@@ -207,4 +207,94 @@ final class SubmissionMailTest extends TestCase
             unlink($log);
         }
     }
+
+    public static function dataDescriptionFormats(): iterable
+    {
+        yield 'PDF' => ['application/pdf', 'data-description.pdf'];
+        yield 'Word' => ['application/msword', 'data-description.doc'];
+        yield 'Open XML' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'data-description.docx'];
+    }
+
+    #[DataProvider('dataDescriptionFormats')]
+    public function testDataDescriptionFilenameUsesOnlyTheDetectedFormat(string $mimeType, string $expected): void
+    {
+        self::assertSame($expected, buildDataDescriptionFilename($mimeType));
+    }
+
+    public function testUploadedDescriptionAndXmlReachTheMimeMessageWithTheirContentsIntact(): void
+    {
+        $original = $_FILES;
+        $path = tempnam(sys_get_temp_dir(), 'elmo_pdf_');
+        self::assertNotFalse($path);
+        $pdf = "%PDF-1.7\n%ELMO\n%%EOF\n";
+        $xml = '<resource>Alpendaten</resource>';
+        try {
+            file_put_contents($path, $pdf);
+            $_FILES['dataDescription'] = [
+                'name' => 'Private Name.DOCX', 'tmp_name' => $path,
+                'size' => strlen($pdf), 'error' => UPLOAD_ERR_OK,
+            ];
+            $attachments = collectDataDescriptionAttachments();
+            self::assertSame([['filename' => 'data-description.pdf', 'path' => $path]], $attachments);
+            $generated = [
+                'resourceId' => 42, 'attachments' => $attachments,
+                'submissionMetadata' => ['firstCreatorName' => 'Ng', 'mainTitle' => 'Alpendaten'],
+            ];
+            $text = generateEmailText($generated, [], ['name' => 'Ng', 'address' => 'ng@example.org']);
+            $attachments[] = ['filename' => 'metadata42-Ng-Alpendaten.xml', 'content' => $xml];
+            $mail = $this->compose($text, $attachments);
+            $mime = $mail->getSentMIMEMessage();
+
+            self::assertStringContainsString('und die Datenbeschreibung', $mail->AltBody);
+            self::assertStringContainsString('und die Datenbeschreibung', $mail->Body);
+            self::assertCount(2, $mail->getAttachments());
+            self::assertMatchesRegularExpression('/filename="?data-description\.pdf"?\r?$/m', $mime);
+            self::assertMatchesRegularExpression('/filename="?metadata42-Ng-Alpendaten\.xml"?\r?$/m', $mime);
+            self::assertStringNotContainsString('Private Name', $mime);
+            self::assertStringContainsString(base64_encode($pdf), $mime);
+            self::assertStringContainsString(base64_encode($xml), $mime);
+        } finally {
+            $_FILES = $original;
+            unlink($path);
+        }
+    }
+
+    public function testMissingOrFailedUploadAddsNoDescription(): void
+    {
+        $original = $_FILES;
+        try {
+            unset($_FILES['dataDescription']);
+            self::assertSame([], collectDataDescriptionAttachments());
+            $_FILES['dataDescription'] = ['error' => UPLOAD_ERR_NO_FILE];
+            self::assertSame([], collectDataDescriptionAttachments());
+        } finally {
+            $_FILES = $original;
+        }
+    }
+
+    public static function rejectedUploads(): iterable
+    {
+        yield 'unapproved type despite PDF name' => ['plain text', 10, 'Invalid file type'];
+        yield 'over 10 MiB' => ["%PDF-1.7\n%%EOF\n", 10 * 1024 * 1024 + 1, 'File size exceeds'];
+    }
+
+    #[DataProvider('rejectedUploads')]
+    public function testInvalidUploadIsRejected(string $contents, int $size, string $reason): void
+    {
+        $original = $_FILES;
+        $path = tempnam(sys_get_temp_dir(), 'elmo_upload_');
+        self::assertNotFalse($path);
+        try {
+            file_put_contents($path, $contents);
+            $_FILES['dataDescription'] = [
+                'name' => 'description.pdf', 'tmp_name' => $path, 'size' => $size, 'error' => UPLOAD_ERR_OK,
+            ];
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage($reason);
+            collectDataDescriptionAttachments();
+        } finally {
+            $_FILES = $original;
+            unlink($path);
+        }
+    }
 }
