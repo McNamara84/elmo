@@ -94,6 +94,11 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 # Package management
 RUN apt-get update && \
+    apt-get install -y --no-install-recommends --only-upgrade \
+        apache2 apache2-bin apache2-data apache2-utils \
+        libc6 libc-bin \
+        libssl3t64 openssl openssl-provider-legacy \
+        libzstd1 && \
     apt-get install -y --no-install-recommends libonig5 libxml2 libxslt1.1 libzip5 && \
     apt-mark manual libonig5 libxml2 libxslt1.1 libzip5 && \
     apt-get purge -y libonig-dev libxml2-dev libxslt-dev libzip-dev linux-libc-dev $PHPIZE_DEPS && \
