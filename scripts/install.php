@@ -353,10 +353,10 @@ function createDatabaseStructure($connection): array
 
         "Spatial_Temporal_Coverage" => "CREATE TABLE IF NOT EXISTS `Spatial_Temporal_Coverage` (
     `spatial_temporal_coverage_id` INT NOT NULL AUTO_INCREMENT,
-    `latitudeMin` DECIMAL(20,17) NULL,
-    `latitudeMax` DECIMAL(20,17) NULL,
-    `longitudeMin` DECIMAL(20,17) NULL,
-    `longitudeMax` DECIMAL(20,17) NULL,
+    `latitudeMin` DECIMAL(41,38) NULL,
+    `latitudeMax` DECIMAL(41,38) NULL,
+    `longitudeMin` DECIMAL(41,38) NULL,
+    `longitudeMax` DECIMAL(41,38) NULL,
     `description` TEXT(5000) NULL,
     `dateStart` DATE NULL,
     `dateEnd` DATE NULL,
