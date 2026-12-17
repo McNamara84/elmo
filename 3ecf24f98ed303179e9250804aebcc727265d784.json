@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "repository": "McNamara84/elmo",
+  "branch": "main",
+  "sha": "3ecf24f98ed303179e9250804aebcc727265d784",
+  "version": "2.2.2",
+  "platform": "linux/amd64",
+  "images": {
+    "web": "ghcr.io/mcnamara84/elmo-web@sha256:02446f118eed125f71711bc1c6297a3d64962b40cf501fe964c0b668e38ad40c",
+    "mariadb": "mariadb:12.3.3-noble@sha256:99c125f103f5d081ebbc9ffe064e63daf7f688ac33a5f7f29af2d7260a96debf"
+  }
+}
