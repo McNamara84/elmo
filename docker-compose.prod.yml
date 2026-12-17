@@ -21,7 +21,7 @@ services:
 
   web:
     # Template only: release promotion pins this image to the tested digest.
-    image: "${ELMO_PROD_WEB_IMAGE:-ghcr.io/mcnamara84/elmo-web:deployment-template}"
+    image: "${ELMO_PROD_WEB_IMAGE:-ghcr.io/mcnamara84/elmo-web@sha256:c6a60d51f4785bb0a9289a7d76ed50a86958dadd215064f67cc62cb32144dbb5}"
     pull_policy: always
     healthcheck: &web-healthcheck
       test: ["CMD", "php", "/var/www/html/scripts/container_database.php", "healthcheck"]
@@ -84,7 +84,7 @@ services:
       - "traefik.docker.network=traefik"
 
   web-msl:
-    image: "${ELMO_PROD_WEB_IMAGE:-ghcr.io/mcnamara84/elmo-web:deployment-template}"
+    image: "${ELMO_PROD_WEB_IMAGE:-ghcr.io/mcnamara84/elmo-web@sha256:c6a60d51f4785bb0a9289a7d76ed50a86958dadd215064f67cc62cb32144dbb5}"
     pull_policy: always
     healthcheck: *web-healthcheck
     environment:
