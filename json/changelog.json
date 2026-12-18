@@ -93,6 +93,23 @@
                   "number": 1336
                 }
               ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM numbers data source entries continuously in list order, outlines each entry more clearly, and keeps the remove button vertically centered on Satellite and Reference Model entries."
+                }
+              ],
+              "editions": [
+                "gem"
+              ],
+              "references": [
+                {
+                  "type": "issue",
+                  "number": 1293
+                }
+              ]
             }
           ]
         }
