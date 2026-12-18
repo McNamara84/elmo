@@ -450,6 +450,19 @@ function prefillContributors(contributors) {
 }
 
 /**
+ * Normalizes HTML break tags and CRLF/CR line endings in imported descriptions
+ * to plain LF newlines without altering other text or HTML entities.
+ * @param {string|null|undefined} text
+ * @returns {string}
+ */
+function normalizeDescriptionLineBreaks(text) {
+  return String(text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/<br\s*\/?>\n?/gi, '\n')
+    .trim();
+}
+
+/**
  * Maps descriptions by descriptionType.
  */
 function prefillDescriptions(descriptions) {
@@ -460,7 +473,7 @@ function prefillDescriptions(descriptions) {
 
   descriptions.forEach(d => {
     const type = d.descriptionType || '';
-    const content = (d.description || '').trim();
+    const content = normalizeDescriptionLineBreaks(d.description);
 
     if (staticMapping[type]) {
       $(`#${staticMapping[type]}`).val(content);
@@ -827,6 +840,7 @@ if (typeof window !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     decodeHtmlEntities,
+    normalizeDescriptionLineBreaks,
     normalizeRole,
     normalizeRelationType,
     normalizeResourceTypeGeneral: resourceTypeUtils.normalizeResourceTypeGeneral,

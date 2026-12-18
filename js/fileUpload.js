@@ -9,8 +9,6 @@ const GFC_HEADER_KEYS = [
     'tide_system',
 ];
 
-const GFC_EXTENSION_ERROR = 'Please upload a .gfc file or paste the header text into the free text field.';
-
 class Parser {
 
     checkFile(file) {
@@ -86,26 +84,15 @@ class GFCParser extends Parser {
         super();
     }
 
-    validateGfcFileExtension(file) {
-        if (!file) {
-            return;
-        }
-        const { extension } = this.checkFile(file);
-        if (extension !== 'gfc') {
-            throw new Error(GFC_EXTENSION_ERROR);
-        }
-    }
-
     /**
-     * Reads and parses a .gfc file. Oversized files are truncated at 1 MB
-     * (strict=false) so the header can still be extracted.
+     * Reads and parses a model file of any name, including names with no
+     * extension. Oversized files are truncated at 1 MB (strict=false) so the
+     * header can still be extracted. Scanning stops at end_of_head.
      * @param {File} file
      * @returns {Promise<{header: Object, commentSection: string}>}
      */
     async parseGfcFiles(file) {
         try {
-            this.validateGfcFileExtension(file);
-
             // 1. Read the file contents as text (truncate after 1 MB)
             const text = await this.readFile(file, 1, false);
             // 2. Split the text into an array of lines (handling both \r\n and \n)
@@ -266,10 +253,6 @@ class GFCParser extends Parser {
 
 const gfcParser = new GFCParser();
 
-export function validateGfcFileExtension(file) {
-    gfcParser.validateGfcFileExtension(file);
-}
-
 export async function parseGfcFiles(file) {
     return gfcParser.parseGfcFiles(file);
 }
@@ -291,4 +274,110 @@ export function parseRecords(lines) {
     return gfcParser.parseRecords(lines);
 }
 
-export { GFCParser, CSVParser, Parser, GFC_EXTENSION_ERROR };
+const DOI_PATTERN = /^10\.\d{4,}(?:\.\d+)*\/\S+$/i;
+const LICENSE_HOSTS = ['creativecommons.org', 'spdx.org'];
+
+/**
+ * Drops the period or comma a citation leaves on the end of a token.
+ * @param {string} value
+ * @returns {string}
+ */
+function cleanToken(value) {
+    return String(value || '').trim().replace(/[.,;:)]+$/g, '');
+}
+
+/**
+ * @param {URL} url
+ * @returns {boolean}
+ */
+function isLicenseUrl(url) {
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    return LICENSE_HOSTS.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+}
+
+/**
+ * @param {string} raw
+ * @returns {string}
+ */
+function normalizeDoi(raw) {
+    return cleanToken(raw)
+        .replace(/^(?:https?:\/\/)?(?:dx\.)?doi\.org\//i, '')
+        .replace(/^doi\s*[:=]\s*/i, '');
+}
+
+/**
+ * Stable comparison key for a related-work identifier.
+ * A DOI resolver link and the same bare DOI share one key.
+ * @param {string} identifier
+ * @param {string} [identifierType]
+ * @returns {string}
+ */
+export function relatedWorkIdentifierKey(identifier, identifierType) {
+    const value = String(identifier || '').trim();
+    if (!value) {
+        return '';
+    }
+
+    const doi = normalizeDoi(value);
+    const writtenAsDoi = String(identifierType || '').toUpperCase() === 'DOI'
+        || /doi\.org/i.test(value)
+        || /^doi\s*[:=]/i.test(value)
+        || DOI_PATTERN.test(value);
+    if (writtenAsDoi && DOI_PATTERN.test(doi)) {
+        return `doi:${doi.toLowerCase()}`;
+    }
+
+    try {
+        return `url:${new URL(value).href.replace(/\/$/, '').toLowerCase()}`;
+    } catch (error) {
+        return `raw:${value.toLowerCase()}`;
+    }
+}
+
+/**
+ * DOIs and http(s) links in an ASCII model-file header, in the order they appear.
+ * A `doi.org` link is kept as a DOI. License links are skipped. The same DOI is kept once.
+ * @param {string} text Header or comment text.
+ * @returns {{identifier: string, identifierType: 'DOI'|'URL'}[]}
+ */
+export function extractRelatedWorkIdentifiers(text) {
+    const source = String(text || '');
+    const tokenPattern = /https?:\/\/(?:dx\.)?doi\.org\/(10\.\d{4,}(?:\.\d+)*\/[^\s]+)|doi\s*[:=]\s*(10\.\d{4,}(?:\.\d+)*\/[^\s]+)|(?:^|[^A-Za-z0-9./])(10\.\d{4,}(?:\.\d+)*\/[^\s]+)|\b(https?:\/\/[^\s]+)/gi;
+    const identifiers = [];
+    const seen = new Set();
+    let match = tokenPattern.exec(source);
+
+    while (match) {
+        const doi = cleanToken(match[1] || match[2] || match[3] || '');
+        const url = cleanToken(match[4] || '');
+        const entry = DOI_PATTERN.test(doi)
+            ? { identifier: doi, identifierType: 'DOI' }
+            : null;
+
+        let resolved = entry;
+        if (!resolved && url) {
+            try {
+                const parsed = new URL(url);
+                if (/^https?:$/i.test(parsed.protocol) && !isLicenseUrl(parsed)) {
+                    resolved = { identifier: url, identifierType: 'URL' };
+                }
+            } catch (error) {
+                resolved = null;
+            }
+        }
+
+        if (resolved) {
+            const key = relatedWorkIdentifierKey(resolved.identifier, resolved.identifierType);
+            if (key && !seen.has(key)) {
+                seen.add(key);
+                identifiers.push(resolved);
+            }
+        }
+
+        match = tokenPattern.exec(source);
+    }
+
+    return identifiers;
+}
+
+export { GFCParser, CSVParser, Parser };

@@ -27,6 +27,20 @@ const RELATED_WORK_HELP_SECTION_IDS = new Set([
   'help-relatedwork-identifiertype'
 ]);
 
+let relatedWorksReadySettled = false;
+let resolveRelatedWorksReady = function () {};
+window.relatedWorksReady = new Promise(function (resolve) {
+  resolveRelatedWorksReady = resolve;
+});
+
+function settleRelatedWorksReady(available) {
+  if (relatedWorksReadySettled) {
+    return;
+  }
+  relatedWorksReadySettled = true;
+  resolveRelatedWorksReady({ available: Boolean(available) });
+}
+
 $(document).ready(function () {
   let stack = $('[data-related-work-stack]').first();
   if (!stack.length) {
@@ -34,6 +48,7 @@ $(document).ready(function () {
   }
 
   if (!stack.length) {
+    settleRelatedWorksReady(false);
     return;
   }
 
@@ -56,6 +71,7 @@ $(document).ready(function () {
   const initialRows = stack.children('[data-related-work-entry], [related-work-row], .row');
   const template = initialRows.first().clone(false);
   if (!template.length) {
+    settleRelatedWorksReady(false);
     return;
   }
 
@@ -864,6 +880,7 @@ $(document).ready(function () {
     moveEntry,
     expandEntry
   };
+  settleRelatedWorksReady(true);
 
   if (initialEntries.length) {
     setRelatedWorks(initialEntries);

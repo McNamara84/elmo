@@ -442,12 +442,12 @@
         "gfcUpload": {
             "uploadButton": "Fill in metadata fields from model file",
             "modalTitle": "Upload model file",
-            "dropZone": "Drag and drop a GFC file here",
+            "dropZone": "Drag and drop a file here",
             "selectFile": "Or click to select a file",
             "pasteHeaderLabel": "Or paste header text:",
-            "pasteHeaderPlaceholder": "Paste GFC header lines here…",
+            "pasteHeaderPlaceholder": "Paste header lines here…",
             "fillMetadata": "Fill in metadata fields from model file",
-            "errorNoInput": "Please upload a .gfc file or paste the header text into the free text field."
+            "errorNoInput": "Please upload a file or paste the header text into the free text field."
         },
         "icgemWrongApp": {
             "title": "ICGEM Metadata File Detected",

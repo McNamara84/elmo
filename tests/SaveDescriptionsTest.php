@@ -294,4 +294,101 @@ final class SaveDescriptionsTest extends DatabaseTestCase
         $this->assertNotContains('MaliciousType', $savedTypes);
         $this->assertNotContains('<script>', $savedTypes);
     }
+
+    /**
+     * Tests that CRLF and CR line endings from textarea POST payloads are normalized to LF.
+     *
+     * @return void
+     */
+    public function testSaveNormalizesLineEndingsToLf(): void
+    {
+        $resourceData = [
+            "doi" => "10.5880/GFZ.TEST.LINE.ENDINGS",
+            "year" => 2023,
+            "dateCreated" => "2023-06-01",
+            "resourcetype" => 1,
+            "language" => 1,
+            "Rights" => 1,
+            "title" => ["Test Line Endings"],
+            "titleType" => [1]
+        ];
+        $resource_id = saveResourceInformationAndRights($this->connection, $resourceData);
+
+        $postData = [
+            "descriptionAbstract" => "First paragraph.\r\n\r\nSecond paragraph.\rThird line.",
+            "description" => [
+                "Methods" => "Line A\r\nLine B",
+            ],
+            "descriptionOther" => "Legacy\r\nOther",
+        ];
+
+        $result = saveDescriptions($this->connection, $postData, $resource_id);
+        $this->assertTrue($result);
+
+        $stmt = $this->connection->prepare("SELECT type, description FROM Description WHERE resource_id = ?");
+        $stmt->bind_param("i", $resource_id);
+        $stmt->execute();
+        $rows = [];
+        $res = $stmt->get_result();
+        while ($row = $res->fetch_assoc()) {
+            $rows[$row['type']] = $row['description'];
+        }
+
+        $this->assertSame("First paragraph.\n\nSecond paragraph.\nThird line.", $rows['Abstract']);
+        $this->assertSame("Line A\nLine B", $rows['Methods']);
+        $this->assertSame("Legacy\nOther", $rows['Other']);
+    }
+
+    /**
+     * Tests that ELMOGEM description sections also normalize CRLF/CR to LF.
+     *
+     * @return void
+     */
+    public function testSaveElmogemNormalizesLineEndingsToLf(): void
+    {
+        global $showGGMsProperties;
+        $previous = $showGGMsProperties ?? false;
+        $showGGMsProperties = true;
+
+        try {
+            $resourceData = [
+                "doi" => "10.5880/GFZ.TEST.ELMOGEM.LINE.ENDINGS",
+                "year" => 2023,
+                "dateCreated" => "2023-06-01",
+                "resourcetype" => 1,
+                "language" => 1,
+                "Rights" => 1,
+                "title" => ["Test ELMOGEM Line Endings"],
+                "titleType" => [1]
+            ];
+            $resource_id = saveResourceInformationAndRights($this->connection, $resourceData);
+
+            $postData = [
+                "descriptionAbstract" => "Model overview.\r\nSecond line.",
+                "descriptionInputData" => "Input data:\r\n - GOCE SGG\r\n - GOCE SST",
+                "descriptionOther" => "Note 1\rNote 2",
+            ];
+
+            $result = saveDescriptions($this->connection, $postData, $resource_id);
+            $this->assertTrue($result);
+
+            $stmt = $this->connection->prepare("SELECT type, description FROM Description WHERE resource_id = ?");
+            $stmt->bind_param("i", $resource_id);
+            $stmt->execute();
+            $rows = [];
+            $res = $stmt->get_result();
+            while ($row = $res->fetch_assoc()) {
+                $rows[$row['type']] = $row['description'];
+            }
+
+            $this->assertSame("Input data:\n - GOCE SGG\n - GOCE SST", $rows['Input data']);
+            $this->assertSame(
+                "Model overview.\nSecond line.\n\nInput data:\n - GOCE SGG\n - GOCE SST",
+                $rows['Abstract']
+            );
+            $this->assertSame("Note 1\nNote 2", $rows['Other']);
+        } finally {
+            $showGGMsProperties = $previous;
+        }
+    }
 }

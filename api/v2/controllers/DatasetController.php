@@ -1038,9 +1038,10 @@ class DatasetController
         foreach ($descriptions as $description) {
             // Only include descriptions with valid DataCite types
             if (in_array($description['type'], $validDescriptionTypes)) {
+                $descriptionText = str_replace(["\r\n", "\r"], "\n", (string) $description['description']);
                 $descriptionXml = $descriptionsXml->addChild('Description');
                 $descriptionXml->addChild('type', htmlspecialchars($description['type']));
-                $descriptionXml->addChild('description', htmlspecialchars($description['description']));
+                $descriptionXml->addChild('description', htmlspecialchars($descriptionText));
             }
         }
 
@@ -1194,11 +1195,36 @@ class DatasetController
         if (!@$dom->save($outputFile)) {
             throw new Exception("Konnte XML-Datei nicht speichern: " . error_get_last()['message']);
         }
+        $savedXml = file_get_contents($outputFile);
+        if ($savedXml === false) {
+            throw new Exception("Konnte XML-Datei nicht lesen: " . $outputFile);
+        }
+        if (file_put_contents($outputFile, $this->encodeLiteralNewlineEscapes($savedXml)) === false) {
+            throw new Exception("Konnte XML-Datei nicht speichern: " . $outputFile);
+        }
 
         // DB-Verbindung schließen
         $stmt->close();
         // Return the XML as a string (additionally to saving it)
-        return $xml->asXML();
+        return $this->encodeLiteralNewlineEscapes($xml->asXML() ?: '');
+    }
+
+    /**
+     * Turns the two-character sequence \n inside description text into a line-feed character reference.
+     *
+     * XML has no backslash escapes, so a stored "\n" would otherwise stay the characters
+     * backslash and n. The replacement runs on already escaped XML so "&#10;" is not
+     * escaped again into "&amp;#10;". Real newline characters are left unchanged.
+     */
+    private function encodeLiteralNewlineEscapes(string $xml): string
+    {
+        $encoded = preg_replace_callback(
+            '#<description>(.*?)</description>#s',
+            static fn (array $match): string => '<description>' . str_replace('\\n', '&#10;', $match[1]) . '</description>',
+            $xml
+        );
+
+        return $encoded ?? $xml;
     }
 
     /**

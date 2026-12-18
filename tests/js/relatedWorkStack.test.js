@@ -476,4 +476,18 @@ describe('relatedwork.js card stack', () => {
     expect(card.find('[data-related-work-drag]').attr('aria-label')).toBe('Reihenfolge ändern');
     expect($('#button-relatedwork-add').attr('aria-label')).toBe('Verwandtes Werk hinzufügen');
   });
+
+  test('resolves relatedWorksReady once the stack is initialized', async () => {
+    await expect(window.relatedWorksReady).resolves.toEqual({ available: true });
+    expect(typeof window.relatedWorkStack.addRelatedWork).toBe('function');
+  });
+
+  test('resolves relatedWorksReady when the form group is absent', async () => {
+    document.body.innerHTML = '<div></div>';
+    delete window.relatedWorkStack;
+    loadRelatedWorkScript();
+
+    await expect(window.relatedWorksReady).resolves.toEqual({ available: false });
+    expect(window.relatedWorkStack).toBeUndefined();
+  });
 });

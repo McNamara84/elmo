@@ -57,7 +57,7 @@ describe('ggmsModelTypes.js', () => {
                                         <option selected value=""></option>
                                         <option value="monthly">Monthly</option>
                                     </select>
-                                    <label for="select-temporal-frequency-predef">Release frequency / temporal resolution</label>
+                                    <label for="select-temporal-frequency-predef">Temporal resolution</label>
                                 </div>
                                 <div class="form-check">
                                     <input class="form-check-input no-validation-style" type="checkbox" id="checkbox-custom-frequency">

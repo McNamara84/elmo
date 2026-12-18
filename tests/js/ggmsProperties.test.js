@@ -103,13 +103,17 @@ describe('ggmsProperties.js', () => {
     window.$ = $;
     window.jQuery = $;
     
-    // Load the script (strip ES module import; provide stubs for fileUpload.js)
+    // Load the script (strip the ES module import; call the real file parser).
+    const fileUpload = require('../../js/fileUpload.js');
+    global.__gfcFileUpload = fileUpload;
     let script = fs.readFileSync(path.resolve(__dirname, '../../js/eventhandlers/formgroups/ggmsProperties.js'), 'utf8');
     script = script.replace(/^import\s+.*?from\s+['"].*?['"];\s*\n/m, '');
     script = [
-      'const parseGfcFiles = async () => ({ header: {} });',
-      'const extractSections = () => ({ headerLines: [], commentLines: [] });',
-      'const parseRecords = () => ({});',
+      'const parseGfcFiles = (...args) => global.__gfcFileUpload.parseGfcFiles(...args);',
+      'const extractSections = (...args) => global.__gfcFileUpload.extractSections(...args);',
+      'const parseRecords = (...args) => global.__gfcFileUpload.parseRecords(...args);',
+      'const extractRelatedWorkIdentifiers = (...args) => global.__gfcFileUpload.extractRelatedWorkIdentifiers(...args);',
+      'const relatedWorkIdentifierKey = (...args) => global.__gfcFileUpload.relatedWorkIdentifierKey(...args);',
       script,
     ].join('\n');
     script = script.replace('$(document).ready(function() {', '(function() {');
@@ -263,6 +267,126 @@ describe('ggmsProperties.js', () => {
       expect($('#input-semimajor-axis').prop('required')).toBe(false);
       expect($('#input-second-variable').prop('required')).toBe(false);
       expect($('#input-second-variable-value').prop('required')).toBe(false);
+    });
+  });
+
+  describe('model file citations', () => {
+    const examplesDir = path.resolve(
+      __dirname,
+      '../playwright/flows/elmogem-specific/gfc-files-examples'
+    );
+
+    beforeEach(() => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<input id="input-model-name" name="model_name"><input id="input-degree" name="degree">'
+      );
+      delete window.relatedWorksReady;
+      delete window.relatedWorkStack;
+      window.elmo = {};
+    });
+
+    test('fills the model name and appends new related works with no relation', async () => {
+      const addRelatedWork = jest.fn();
+      window.relatedWorksReady = Promise.resolve({ available: true });
+      window.elmo.dropdownsReady = Promise.resolve();
+      window.relatedWorkStack = {
+        collectPayload: () => [{
+          identifier: 'https://doi.org/10.1000/existing',
+          identifierType: 'URL',
+          relation: 'References',
+          relationId: '2',
+        }],
+        addRelatedWork,
+      };
+
+      await window.populateParsedFields(
+        { modelname: ' EHFM_Earth_7200 ', max_degree: '7300' },
+        [
+          'https://doi.org/10.5880/icgem.2024.002',
+          'https://doi.org/10.1000/existing',
+          'http://example.org/models/ehfm',
+        ].join('\n')
+      );
+
+      expect($('#input-model-name').val()).toBe('EHFM_Earth_7200');
+      expect($('#input-degree').val()).toBe('7300');
+      expect(addRelatedWork).toHaveBeenCalledTimes(2);
+      expect(addRelatedWork).toHaveBeenNthCalledWith(1, {
+        identifier: '10.5880/icgem.2024.002',
+        identifierType: 'DOI',
+        relation: '',
+        relationId: '',
+      }, { focus: false });
+      expect(addRelatedWork).toHaveBeenNthCalledWith(2, {
+        identifier: 'http://example.org/models/ehfm',
+        identifierType: 'URL',
+        relation: '',
+        relationId: '',
+      }, { focus: false });
+    });
+
+    test('waits until related works and their dropdowns are ready', async () => {
+      let releaseRelatedWorks;
+      let releaseDropdowns;
+      window.relatedWorksReady = new Promise((resolve) => {
+        releaseRelatedWorks = resolve;
+      });
+      window.elmo.dropdownsReady = new Promise((resolve) => {
+        releaseDropdowns = resolve;
+      });
+      const addRelatedWork = jest.fn();
+      window.relatedWorkStack = { collectPayload: () => [], addRelatedWork };
+
+      const pending = window.populateParsedFields({}, 'doi: 10.5555/test.one');
+      await Promise.resolve();
+      expect(addRelatedWork).not.toHaveBeenCalled();
+
+      releaseRelatedWorks({ available: true });
+      await Promise.resolve();
+      expect(addRelatedWork).not.toHaveBeenCalled();
+
+      releaseDropdowns();
+      await pending;
+      expect(addRelatedWork).toHaveBeenCalledTimes(1);
+      expect(addRelatedWork.mock.calls[0][0]).toMatchObject({
+        identifier: '10.5555/test.one',
+        identifierType: 'DOI',
+        relation: '',
+        relationId: '',
+      });
+    });
+
+    test('does not wait or add rows when the header has no citations', async () => {
+      let releaseRelatedWorks;
+      window.relatedWorksReady = new Promise((resolve) => {
+        releaseRelatedWorks = resolve;
+      });
+      const addRelatedWork = jest.fn();
+      window.relatedWorkStack = { collectPayload: () => [], addRelatedWork };
+
+      await window.populateParsedFields({ modelname: 'WGS72' }, 'Thanks to Paul Willmott.');
+
+      expect($('#input-model-name').val()).toBe('WGS72');
+      expect(addRelatedWork).not.toHaveBeenCalled();
+      releaseRelatedWorks({ available: true });
+    });
+
+    test('keeps file citations when pasted text only replaces header values', async () => {
+      const content = fs.readFileSync(path.join(examplesDir, 'EHFM_Earth_7200.gfc'), 'utf8');
+      const file = new File([content], 'EHFM_Earth_7200.gfc', { type: 'text/plain' });
+
+      const { header, sourceText } = await window.collectModelFileSource(file, 'max_degree 99\n');
+
+      expect(header.modelname.trim()).toBe('EHFM_Earth_7200');
+      expect(header.max_degree.trim()).toBe('99');
+      expect(global.__gfcFileUpload.extractRelatedWorkIdentifiers(sourceText).map((entry) => entry.identifier))
+        .toEqual([
+          '10.5880/icgem.2024.002',
+          '10.1016/j.jag.2015.03.001',
+          '10.1007/s10712-016-9382-2',
+          '10.1007/s00190-013-0654-z',
+        ]);
     });
   });
 });
