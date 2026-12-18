@@ -445,10 +445,13 @@ label.mandatory-field::after {
     }
 }
 
-/* Running count sits in the entry's left padding so the field grid still sums to 12. */
+/* Running count sits in the entry's left padding so the field grid still sums to 12.
+   The entry outline is thicker than Bootstrap's 1px border so neighbouring rows stay distinct. */
 #group-datasources > [data-source-row] {
     position: relative;
     padding-left: 2rem !important;
+    border-width: 2px !important;
+    border-color: color-mix(in srgb, var(--bs-border-color) 60%, #000 40%) !important;
 }
 
 #group-datasources > [data-source-row] > [data-source-index] {
@@ -466,6 +469,22 @@ label.mandatory-field::after {
     background: var(--bs-tertiary-bg);
     border: 1px solid var(--bs-border-color);
     border-radius: 0.25rem;
+}
+
+/* From the md breakpoint the remove control leaves the flex line and sits in the
+   right-hand column, vertically centered on the whole entry. Satellite rows are
+   one line, so this matches them; Reference Model rows are two lines and otherwise
+   leave the button on the lower line. Below md the last line is full width and the
+   button stays beside the last field. */
+@media (min-width: 768px) {
+    #group-datasources > [data-source-row] > .col-1:has(.removeButton) {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: 0;
+        height: auto;
+        margin: 0;
+        z-index: 1;
+    }
 }
 
 @media (max-width: 768.98px) {
