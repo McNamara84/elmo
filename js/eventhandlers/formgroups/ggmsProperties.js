@@ -1,4 +1,4 @@
-import { parseGfcFiles, extractSections, parseRecords } from '../../fileUpload.js';
+import { parseGfcFiles, extractSections, parseRecords, extractRelatedWorkIdentifiers, relatedWorkIdentifierKey } from '../../fileUpload.js';
 
 const GFC_UPLOAD_ERROR = 'Please upload a file or paste the header text into the free text field.';
 
@@ -157,20 +157,133 @@ async function getHeaderFromText(text) {
 }
 
 /**
+ * @param {Object} header
+ * @returns {string}
+ */
+function headerAsText(header) {
+    return Object.entries(header || {})
+        .map(([key, value]) => `${key} ${value ?? ''}`)
+        .join('\n');
+}
+
+/**
+ * Merges a model file with pasted header text.
+ * Text keys overwrite file keys. The returned source text is the comment
+ * block plus the header, which is where citation DOIs and URLs are written.
+ * @param {File|null|undefined} file
+ * @param {string} text
+ * @returns {Promise<{header: Object, sourceText: string}>}
+ */
+async function collectModelFileSource(file, text) {
+    let header = {};
+    const parts = [];
+
+    if (file) {
+        const parsed = await parseGfcFiles(file);
+        header = parsed.header || {};
+        if (parsed.commentSection) {
+            parts.push(parsed.commentSection);
+        }
+    }
+
+    if (text) {
+        const lines = text.split(/\r?\n/);
+        const { headerLines, commentLines } = extractSections(lines);
+        header = { ...header, ...parseRecords(headerLines) };
+        parts.push(commentLines.join(''));
+        parts.push(headerLines.join('\n'));
+    }
+
+    parts.push(headerAsText(header));
+    return {
+        header,
+        sourceText: parts.filter(Boolean).join('\n'),
+    };
+}
+
+/**
  * Merges headers from file and pasted text. Text keys overwrite file keys.
  * @param {File|null|undefined} file
  * @param {string} text
  * @returns {Promise<Object>}
  */
 async function mergeGfcHeaders(file, text) {
-    let header = {};
-    if (file) {
-        header = await getHeaderFromFile(file);
-    }
-    if (text) {
-        header = { ...header, ...(await getHeaderFromText(text)) };
-    }
+    const { header } = await collectModelFileSource(file, text);
     return header;
+}
+
+/**
+ * @param {Object} dict
+ * @param {...string} keys
+ * @returns {string}
+ */
+function headerValue(dict, ...keys) {
+    const wanted = new Set(keys.map((key) => key.toLowerCase()));
+    const match = Object.entries(dict || {}).find(([key]) => wanted.has(String(key).toLowerCase()));
+    return match ? String(match[1] ?? '').trim() : '';
+}
+
+/**
+ * Resolves once related-work cards and their dropdowns can accept new rows.
+ * @returns {Promise<void>}
+ */
+async function awaitRelatedWorksReady() {
+    const pending = [];
+    if (window.relatedWorksReady && typeof window.relatedWorksReady.then === 'function') {
+        pending.push(window.relatedWorksReady);
+    }
+    const dropdownsReady = window.elmo && window.elmo.dropdownsReady;
+    if (dropdownsReady && typeof dropdownsReady.then === 'function') {
+        pending.push(dropdownsReady);
+    }
+    if (pending.length) {
+        await Promise.all(pending);
+    }
+}
+
+/**
+ * Adds citation DOIs and URLs that are not already listed.
+ * New rows keep the relation blank so the provider can choose it.
+ * @param {string} sourceText
+ * @returns {Promise<void>}
+ */
+async function appendExtractedRelatedWorks(sourceText) {
+    const extracted = extractRelatedWorkIdentifiers(sourceText);
+    if (!extracted.length) {
+        return;
+    }
+
+    try {
+        await awaitRelatedWorksReady();
+    } catch (error) {
+        console.error('Related works were not ready:', error);
+    }
+
+    const stack = window.relatedWorkStack;
+    if (!stack || typeof stack.addRelatedWork !== 'function') {
+        return;
+    }
+
+    const existing = typeof stack.collectPayload === 'function' ? stack.collectPayload() : [];
+    const seen = new Set(
+        existing
+            .map((entry) => relatedWorkIdentifierKey(entry && entry.identifier, entry && entry.identifierType))
+            .filter(Boolean)
+    );
+
+    extracted.forEach((entry) => {
+        const key = relatedWorkIdentifierKey(entry.identifier, entry.identifierType);
+        if (!key || seen.has(key)) {
+            return;
+        }
+        seen.add(key);
+        stack.addRelatedWork({
+            identifier: entry.identifier,
+            identifierType: entry.identifierType,
+            relation: '',
+            relationId: '',
+        }, { focus: false });
+    });
 }
 
 function showGfcUploadStatusError() {
@@ -217,8 +330,8 @@ function initGfcUploadHandlers() {
         clearGfcUploadStatus();
 
         try {
-            const header = await mergeGfcHeaders(file, text);
-            populateParsedFields(header);
+            const { header, sourceText } = await collectModelFileSource(file, text);
+            await populateParsedFields(header, sourceText);
             hideGfcUploadModal();
         } catch (error) {
             console.error('Error filling metadata from model file:', error);
@@ -277,6 +390,7 @@ function initGfcUploadHandlers() {
  *
  * Header keyword             → Form field
  * --------------------------   --------------------------------
+ * modelname | model_name     → #input-model-name
  * tide_system                → #input-tide-system
  *                              (zero_tide|tide_free|mean_tide,
  *                               hyphens or underscores)
@@ -286,13 +400,19 @@ function initGfcUploadHandlers() {
  *                               calibrated_and_formal → calibrated)
  * radius                     → #input-radius
  * earth_gravity_constant     → #input-earth-gravity-constant
+ * citation DOIs and URLs     → Related Works, without a relation
  *
- * Not mapped here: product_type, modelname, format, norm,
+ * Not mapped here: product_type, format, norm,
  * begin_of_head / end_of_head (section markers only).
  *
  * @param {Object} dict Parsed GFC header key/value map
+ * @param {string} [sourceText] Header and comment text scanned for citations
  */
-async function populateParsedFields(dict) {
+async function populateParsedFields(dict, sourceText = '') {
+    const modelName = headerValue(dict, 'modelname', 'model_name');
+    if (modelName) {
+        $('#input-model-name').val(modelName).trigger('change');
+    }
     if (dict.tide_system) {
         const tideMap = { zero_tide: 'Zero-tide', tide_free: 'Tide-free', mean_tide: 'Mean-tide' };
         const tideKey = dict.tide_system.trim().toLowerCase().replace(/-/g, '_');
@@ -305,6 +425,7 @@ async function populateParsedFields(dict) {
     }
     $('#input-radius').val(dict.radius || '');
     $('#input-earth-gravity-constant').val(dict.earth_gravity_constant || '');
+    await appendExtractedRelatedWorks(sourceText || headerAsText(dict));
 }
 
 
@@ -380,4 +501,5 @@ window.initializeTechnicalFields = initializeTechnicalFields;
 window.getHeaderFromFile = getHeaderFromFile;
 window.getHeaderFromText = getHeaderFromText;
 window.mergeGfcHeaders = mergeGfcHeaders;
+window.collectModelFileSource = collectModelFileSource;
 window.populateParsedFields = populateParsedFields;
