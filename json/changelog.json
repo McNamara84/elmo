@@ -76,6 +76,23 @@
               "editions": [
                 "gem"
               ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM reads the model name and citation DOIs and URLs from a model file header into the form. Existing related works are kept, and new ones are added without a relation."
+                }
+              ],
+              "editions": [
+                "gem"
+              ],
+              "references": [
+                {
+                  "type": "issue",
+                  "number": 1336
+                }
+              ]
             }
           ]
         }
