@@ -383,7 +383,6 @@ describe('ggmsProperties.js', () => {
       expect(global.__gfcFileUpload.extractRelatedWorkIdentifiers(sourceText).map((entry) => entry.identifier))
         .toEqual([
           '10.5880/icgem.2024.002',
-          'http://creativecommons.org/licenses/by/4.0/',
           '10.1016/j.jag.2015.03.001',
           '10.1007/s10712-016-9382-2',
           '10.1007/s00190-013-0654-z',

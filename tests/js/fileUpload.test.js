@@ -147,7 +147,6 @@ describe('fileUpload.js citation identifiers', () => {
             'DOI:10.1002/2013JB010457',
             'URL:http://ddfe.curtin.edu.au/gravitymodels/Earth2014/potential_model/',
             'URL:http://mediatum.ub.tum.de?id=1349781',
-            'URL:http://creativecommons.org/licenses/by/4.0/',
         ]);
     });
 
@@ -165,38 +164,29 @@ describe('fileUpload.js citation identifiers', () => {
             .toBe(relatedWorkIdentifierKey('http://example.com/models/a', 'URL'));
     });
 
-    test('reads the EHFM header citations in file order', async () => {
-        const content = fs.readFileSync(path.join(examplesDir, 'EHFM_Earth_7200.gfc'), 'utf8');
-        const { header, commentSection } = await parseGfcFiles(
-            new File([content], 'EHFM_Earth_7200.gfc', { type: 'text/plain' })
-        );
-        const source = `${commentSection}\n${Object.entries(header).map(([key, value]) => `${key} ${value}`).join('\n')}`;
-
-        expect(identifiersIn(source)).toEqual([
+    test.each([
+        ['WGS72.gfc', 'WGS72', []],
+        ['EHFM_Earth_7200.gfc', 'EHFM_Earth_7200', [
             'DOI:10.5880/icgem.2024.002',
-            'URL:http://creativecommons.org/licenses/by/4.0/',
             'DOI:10.1016/j.jag.2015.03.001',
             'DOI:10.1007/s10712-016-9382-2',
             'DOI:10.1007/s00190-013-0654-z',
-        ]);
-    });
-
-    test('reads the Earth2014 header citations in file order', async () => {
-        const content = fs.readFileSync(
-            path.join(examplesDir, 'dV_ELL_Earth2014_5480_plusGRS80.gfc'),
-            'utf8'
-        );
-        const { header, commentSection } = await parseGfcFiles(
-            new File([content], 'dV_ELL_Earth2014_5480_plusGRS80.gfc', { type: 'text/plain' })
-        );
-        const source = `${commentSection}\n${Object.entries(header).map(([key, value]) => `${key} ${value}`).join('\n')}`;
-
-        expect(identifiersIn(source)).toEqual([
+        ]],
+        ['dV_ELL_Earth2014_5480_plusGRS80.gfc', 'dV_ELL_Earth2014_5480_plusGRS80', [
             'URL:http://ddfe.curtin.edu.au/gravitymodels/Earth2014/potential_model/',
             'URL:http://mediatum.ub.tum.de?id=1349781',
             'DOI:10.1007/s10712-016-9382-2',
             'DOI:10.1016/j.jag.2015.03.001',
             'DOI:10.1002/2013JB010457',
-        ]);
+        ]],
+    ])('%s yields the model name and the related-work identifiers', async (fileName, modelName, identifiers) => {
+        const content = fs.readFileSync(path.join(examplesDir, fileName), 'utf8');
+        const { header, commentSection } = await parseGfcFiles(
+            new File([content], fileName, { type: 'text/plain' })
+        );
+        const source = `${commentSection}\n${Object.entries(header).map(([key, value]) => `${key} ${value}`).join('\n')}`;
+
+        expect(header.modelname.trim()).toBe(modelName);
+        expect(identifiersIn(source)).toEqual(identifiers);
     });
 });

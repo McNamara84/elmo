@@ -275,6 +275,7 @@ export function parseRecords(lines) {
 }
 
 const DOI_PATTERN = /^10\.\d{4,}(?:\.\d+)*\/\S+$/i;
+const LICENSE_HOSTS = ['creativecommons.org', 'spdx.org'];
 
 /**
  * Drops the period or comma a citation leaves on the end of a token.
@@ -283,6 +284,15 @@ const DOI_PATTERN = /^10\.\d{4,}(?:\.\d+)*\/\S+$/i;
  */
 function cleanToken(value) {
     return String(value || '').trim().replace(/[.,;:)]+$/g, '');
+}
+
+/**
+ * @param {URL} url
+ * @returns {boolean}
+ */
+function isLicenseUrl(url) {
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    return LICENSE_HOSTS.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
 }
 
 /**
@@ -326,7 +336,7 @@ export function relatedWorkIdentifierKey(identifier, identifierType) {
 
 /**
  * DOIs and http(s) links in an ASCII model-file header, in the order they appear.
- * A `doi.org` link is kept as a DOI. The same DOI is kept once.
+ * A `doi.org` link is kept as a DOI. License links are skipped. The same DOI is kept once.
  * @param {string} text Header or comment text.
  * @returns {{identifier: string, identifierType: 'DOI'|'URL'}[]}
  */
@@ -348,7 +358,7 @@ export function extractRelatedWorkIdentifiers(text) {
         if (!resolved && url) {
             try {
                 const parsed = new URL(url);
-                if (/^https?:$/i.test(parsed.protocol)) {
+                if (/^https?:$/i.test(parsed.protocol) && !isLicenseUrl(parsed)) {
                     resolved = { identifier: url, identifierType: 'URL' };
                 }
             } catch (error) {
