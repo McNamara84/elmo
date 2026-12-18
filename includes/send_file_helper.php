@@ -100,6 +100,17 @@ function emptyGeneratedFile(int $resourceId): array
     ];
 }
 
+/** Derive both the allowed format and the attachment name from the detected MIME type. */
+function buildDataDescriptionFilename(string $mimeType): string
+{
+    return match ($mimeType) {
+        'application/pdf' => 'data-description.pdf',
+        'application/msword' => 'data-description.doc',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'data-description.docx',
+        default => throw new RuntimeException('Invalid file type. Only PDF, DOC, and DOCX files are allowed.'),
+    };
+}
+
 /**
  * Optional data-description upload for the Data Services mail.
  *
@@ -107,31 +118,20 @@ function emptyGeneratedFile(int $resourceId): array
  *
  * @throws RuntimeException When the upload is the wrong type or too large.
  */
-function collectDataDescriptionAttachments(int $resourceId): array
+function collectDataDescriptionAttachments(): array
 {
     if (!isset($_FILES['dataDescription']) || $_FILES['dataDescription']['error'] !== UPLOAD_ERR_OK) {
         return [];
     }
 
     $uploadedFile = $_FILES['dataDescription'];
-    $fileType = mime_content_type($uploadedFile['tmp_name']);
-    $allowedTypes = [
-        'application/pdf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ];
-
-    if (!in_array($fileType, $allowedTypes, true)) {
-        throw new RuntimeException('Invalid file type. Only PDF, DOC, and DOCX files are allowed.');
-    }
+    $filename = buildDataDescriptionFilename((string) mime_content_type($uploadedFile['tmp_name']));
     if ($uploadedFile['size'] > 10 * 1024 * 1024) {
         throw new RuntimeException('File size exceeds maximum limit of 10MB.');
     }
 
-    $fileExtension = strtolower(pathinfo($uploadedFile['name'], PATHINFO_EXTENSION));
-
     return [[
-        'filename' => 'data_description_' . $resourceId . '.' . $fileExtension,
+        'filename' => $filename,
         'path' => $uploadedFile['tmp_name'],
     ]];
 }
@@ -143,6 +143,56 @@ function collectDataDescriptionAttachments(int $resourceId): array
  */
 function collectResearcherConfirmationDataFromXml(string $xmlContent): array
 {
+    return collectDataServicesMailDataFromXml($xmlContent)['researcherConfirmationData'];
+}
+
+/**
+ * Read the ordered creators and dataset titles from the DataCite resource only.
+ *
+ * @return array{firstCreatorName: string, mainTitle: string}
+ */
+function readSubmissionMetadata(SimpleXMLElement $xml): array
+{
+    $namespace = 'http://datacite.org/schema/kernel-4';
+    $xml->registerXPathNamespace('dc', $namespace);
+    $resource = '(/dc:resource | /*[local-name()="envelope"]/dc:resource)[1]';
+    $creator = $xml->xpath($resource . '/dc:creators/dc:creator[1]')[0] ?? null;
+    $firstCreatorName = '';
+    if ($creator !== null) {
+        $fields = $creator->children($namespace);
+        $firstCreatorName = trim((string) $fields->creatorName);
+        if ((string) ($fields->creatorName->attributes()['nameType'] ?? '') !== 'Organizational') {
+            $personalName = trim(trim((string) $fields->givenName) . ' ' . trim((string) $fields->familyName));
+            if ($personalName !== '') {
+                $firstCreatorName = $personalName;
+            }
+        }
+    }
+
+    // The main title has no titleType. Keep the first non-empty title as a fallback.
+    $titles = $xml->xpath($resource . '/dc:titles/dc:title[normalize-space(.) != ""]') ?: [];
+    $mainTitle = trim((string) ($titles[0] ?? ''));
+    foreach ($titles as $title) {
+        if (!isset($title['titleType'])) {
+            $mainTitle = trim((string) $title);
+            break;
+        }
+    }
+
+    return ['firstCreatorName' => $firstCreatorName, 'mainTitle' => $mainTitle];
+}
+
+/**
+ * Parse the envelope once for the curator mail and researcher confirmations.
+ *
+ * @return array{
+ *   submissionMetadata: array{firstCreatorName: string, mainTitle: string},
+ *   researcherConfirmationData: array{title: string, contacts: list<array{fullName: string, email: string}>, invalidContacts: list<array{fullName: string, email: string}>}
+ * }
+ */
+function collectDataServicesMailDataFromXml(string $xmlContent): array
+{
+    $metadata = ['firstCreatorName' => '', 'mainTitle' => ''];
     $title = '';
     $contacts = [];
     $invalidContacts = [];
@@ -151,14 +201,14 @@ function collectResearcherConfirmationDataFromXml(string $xmlContent): array
     if (trim($xmlContent) === '') {
         error_log('Researcher confirmation: XML content is empty.');
         return [
-            'title' => $title,
-            'contacts' => $contacts,
-            'invalidContacts' => $invalidContacts,
+            'submissionMetadata' => $metadata,
+            'researcherConfirmationData' => ['title' => '', 'contacts' => [], 'invalidContacts' => []],
         ];
     }
 
     try {
-        $xml = new SimpleXMLElement($xmlContent);
+        $xml = new SimpleXMLElement($xmlContent, LIBXML_NONET);
+        $metadata = readSubmissionMetadata($xml);
 
         $titleNodes = $xml->xpath('//*[local-name()="title"]');
         if (!empty($titleNodes)) {
@@ -214,9 +264,12 @@ function collectResearcherConfirmationDataFromXml(string $xmlContent): array
     }
 
     return [
-        'title' => $title,
-        'contacts' => $contacts,
-        'invalidContacts' => $invalidContacts,
+        'submissionMetadata' => $metadata,
+        'researcherConfirmationData' => [
+            'title' => $title,
+            'contacts' => $contacts,
+            'invalidContacts' => $invalidContacts,
+        ],
     ];
 }
 
@@ -374,8 +427,10 @@ function generateFile(int $resourceId, array $postData, array $settings = []): a
 
         $generated['payload'] = $xmlContent;
         $generated['filename'] = buildXmlAttachmentFilename($resourceId, $postData);
-        $generated['researcherConfirmationData'] = collectResearcherConfirmationDataFromXml($xmlContent);
-        $generated['attachments'] = collectDataDescriptionAttachments($resourceId);
+        $mailData = collectDataServicesMailDataFromXml($xmlContent);
+        $generated['submissionMetadata'] = $mailData['submissionMetadata'];
+        $generated['researcherConfirmationData'] = $mailData['researcherConfirmationData'];
+        $generated['attachments'] = collectDataDescriptionAttachments();
 
         return $generated;
     } catch (Throwable $e) {
