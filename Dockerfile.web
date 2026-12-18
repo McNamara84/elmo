@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.28.0@sha256:bb22d9815c728170f72750f4e5b0d672e06176142e1d602c7e66c050100b7e5b
 
 # ====== Stage 1: Base ======
-FROM php:8.5.14-apache-trixie@sha256:52245f6a7419677c7564380cd0ea12910198550b8bf041de9726ab13aabac570 AS base
+FROM php:8.6.1-apache-trixie@sha256:8c0454346bb27dd46d553b00107f837b99b1371dc742d9ae5675589c9b1b7f32 AS base
 
 ARG DEBIAN_FRONTEND=noninteractive
 

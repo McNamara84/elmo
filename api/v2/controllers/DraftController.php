@@ -3,6 +3,8 @@
  * DraftController handles autosave draft persistence for the metadata editor.
  */
 
+require_once __DIR__ . '/../../../includes/session_manager.php';
+
 class DraftController
 {
     /**
@@ -102,21 +104,32 @@ class DraftController
             return;
         }
 
-        $forbidden = false;
-        $record = $this->readRecord($sessionId, $draftId, $forbidden);
-        if ($forbidden) {
-            $this->respond(403, ['error' => 'Forbidden']);
-            return;
-        }
+        $path = $this->recordPath($sessionId, $draftId);
+        $created = !is_file($path);
 
-        if (!$record) {
-            $this->respond(404, ['error' => 'Draft not found']);
-            return;
-        }
+        if ($created) {
+            // A draft id retained in browser storage may outlive its PHP
+            // session file. Keep the id, but create an independent draft for
+            // the browser's current session instead of exposing another
+            // session's record or rejecting the autosave.
+            $record = $this->createRecord($draftId, $sessionId, $payload['payload']);
+        } else {
+            $forbidden = false;
+            $record = $this->readRecord($sessionId, $draftId, $forbidden);
+            if ($forbidden) {
+                $this->respond(403, ['error' => 'Forbidden']);
+                return;
+            }
 
-        $record['payload'] = $payload['payload'];
-        $record['updatedAt'] = $this->now();
-        $record['checksum'] = $this->checksum($record['payload']);
+            if (!$record) {
+                $this->respond(404, ['error' => 'Draft not found']);
+                return;
+            }
+
+            $record['payload'] = $payload['payload'];
+            $record['updatedAt'] = $this->now();
+            $record['checksum'] = $this->checksum($record['payload']);
+        }
 
         try {
             $this->persistRecord($record);
@@ -126,7 +139,7 @@ class DraftController
             return;
         }
 
-        $this->respond(200, $this->responseMetadata($record));
+        $this->respond($created ? 201 : 200, $this->responseMetadata($record));
     }
 
     /**
@@ -241,17 +254,38 @@ class DraftController
     }
 
     /**
-     * Ensures a PHP session is active and returns its identifier.
+     * Returns the session id that owns this request's drafts.
+     *
+     * A browser session cookie is adopted even when the server has no session
+     * file for it. That keeps draft directories, which are named by session id,
+     * attached to the same browser after a restart.
      *
      * @return string
      */
     private function ensureSession(): string
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
+        $requestedId = $this->browserSessionId();
+        if ($requestedId !== null) {
+            return activateSessionId($requestedId);
         }
 
-        return session_id();
+        ensureAppSession();
+
+        return (string) session_id();
+    }
+
+    /**
+     * Returns the session id sent by the browser, when the cookie is present.
+     */
+    private function browserSessionId(): ?string
+    {
+        $cookieName = session_name();
+        $requestedId = $_COOKIE[$cookieName] ?? null;
+        if (!is_string($requestedId) || $requestedId === '') {
+            return null;
+        }
+
+        return $requestedId;
     }
 
     /**

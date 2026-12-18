@@ -38,18 +38,7 @@ define('MIN_INTERACTION_SUBMIT_SECONDS', (int) getenv('SUBMIT_MIN_INTERACTION_SE
 define('MIN_INTERACTION_FEEDBACK_SECONDS', (int) getenv('FEEDBACK_MIN_INTERACTION_SECONDS') ?: 2);
 define('RATE_LIMIT_SESSION_KEY', 'rate_limits');
 
-/**
- * Ensures the PHP application session is active.
- * Used by CSRF validation and session-based rate limiting.
- *
- * @return void
- */
-function ensureAppSession(): void
-{
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
-}
+require_once __DIR__ . '/../includes/session_manager.php';
 
 /**
  * Generates a new CSRF token and stores it in the session.

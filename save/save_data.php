@@ -25,11 +25,15 @@ $saveDataInitialOutputBufferLevel = ob_get_level();
 
 require_once __DIR__ . '/../api/security.php';
 
-// Only load settings if connection not already injected (for testing)
-if (!isset($GLOBALS['connection']) || $GLOBALS['connection'] === null) {
+// The browser posts straight to this script, so load flags here. index.php loads the same files first.
+require_once __DIR__ . '/../feature_flags.php';
+require_once __DIR__ . '/../includes/env_variables_reader.php';
+if (is_readable(__DIR__ . '/../settings.php')) {
     require_once __DIR__ . '/../settings.php';
 }
-global $connection;
+if (is_readable(__DIR__ . '/../playwright_variant_lock.php')) {
+    require __DIR__ . '/../playwright_variant_lock.php';
+}
 
 // ========= EXECUTION PIPELINE =========
 

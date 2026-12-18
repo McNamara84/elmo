@@ -12,14 +12,15 @@ import { applyVariantSettings } from './variant-settings';
 setup('configure ELMO-MSL variant', async ({ page, baseURL }) => {
   applyVariantSettings('msl');
 
-  // A full page navigation is required: PHP re-reads settings.php on every
-  // request, so the browser must load a fresh page to pick up the new values.
+  // A full page navigation is required: PHP loads playwright_variant_lock.php
+  // after settings.php on every request, so the browser must load a fresh page
+  // to pick up the new values.
   await page.goto(baseURL!);
   await page.waitForLoadState('domcontentloaded');
   await expect(page).toHaveTitle(/ELMO/i);
 
   // ── Variant verification ──────────────────────────────────────────────────
-  // MSL Originating Laboratory form group must be present in the DOM (showMslLabs=true)
+  // MSL Originating Laboratory form group must be present in the DOM (showMslMode=true)
   const mslElement = await page.locator('#group-originatinglaboratory').count();
   if (mslElement === 0) {
     throw new Error('[VARIANT VERIFICATION FAILED] MSL: #group-originatinglaboratory should be present, but not found. Settings not applied correctly.');

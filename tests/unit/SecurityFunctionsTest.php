@@ -18,9 +18,10 @@ class SecurityFunctionsTest extends TestCase
 {
     protected function setUp(): void
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
+        if (!function_exists('ensureAppSession')) {
+            require_once __DIR__ . '/../../includes/session_manager.php';
         }
+        ensureAppSession();
         $_SESSION = [];
 
         if (!function_exists('generateCsrfToken')) {

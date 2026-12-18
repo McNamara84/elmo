@@ -17,65 +17,132 @@ var resourceTypeUtils = typeof module !== 'undefined' && module.exports
   ? require('./resourceTypeUtils')
   : window.resourceTypeUtils;
 
-const RELATED_WORK_XSLT_URL = 'schemas/XSLT/MappingDataCiteRelatedWorksToMap.xslt';
-let relatedWorksXsltDocumentPromise = null;
-const RESOURCE_INFORMATION_XSLT_URL = 'schemas/XSLT/MappingDataCiteResourceInformationToMap.xslt';
-let resourceInformationXsltPromise = null;
+const DATACITE_KERNEL_NAMESPACE = 'http://datacite.org/schema/kernel-4';
 
 /**
- * Transform DataCite XML into the Resource Information import map. Cache the
- * stylesheet promise so simultaneous imports share one request; retry after a failure.
- * @param {Document} xmlDoc Parsed DataCite XML.
- * @returns {Promise<Document>} The Resource Information map document.
+ * Element children of a node, in document order.
+ * @param {Node|null} node - Parent node.
+ * @returns {Element[]} Direct element children.
  */
-async function transformResourceInformationDocument(xmlDoc) {
-  if (!resourceInformationXsltPromise) {
-    resourceInformationXsltPromise = fetch(RESOURCE_INFORMATION_XSLT_URL, { credentials: 'same-origin' })
-      .then(async response => {
-        if (!response.ok) throw new Error(`Resource Information stylesheet request failed: ${response.status}`);
-        const stylesheet = new DOMParser().parseFromString(await response.text(), 'application/xml');
-        if (stylesheet.querySelector('parsererror')) throw new Error('Invalid Resource Information stylesheet.');
-        return stylesheet;
-      }).catch(error => {
-        resourceInformationXsltPromise = null;
-        throw error;
+function elementChildren(node) {
+  return Array.from(node ? node.childNodes : []).filter(function (child) {
+    return child.nodeType === 1;
+  });
+}
+
+/**
+ * Direct element children with a local name, ignoring namespace.
+ * @param {Node|null} node - Parent node.
+ * @param {string} localName - Child local name.
+ * @returns {Element[]} Matching direct children.
+ */
+function directChildrenByLocalName(node, localName) {
+  return elementChildren(node).filter(function (child) {
+    return child.localName === localName;
+  });
+}
+
+/**
+ * DataCite kernel-4 elements and legacy elements with no namespace are importable.
+ * @param {Element} element - Candidate element.
+ * @returns {boolean} Whether the element belongs to an importable namespace.
+ */
+function isImportableDataCiteElement(element) {
+  const namespace = element.namespaceURI || '';
+  return namespace === DATACITE_KERNEL_NAMESPACE || namespace === '';
+}
+
+/**
+ * Trimmed text of the first direct child with a local name.
+ * @param {Element} node - Parent element.
+ * @param {string} localName - Child local name.
+ * @returns {string} Trimmed text, or an empty string.
+ */
+function directChildText(node, localName) {
+  const child = directChildrenByLocalName(node, localName)[0];
+  return String(child ? child.textContent : '').trim();
+}
+
+/**
+ * First resourceTypeGeneral in document order, from a direct resourceType or types/resourceType.
+ * @param {Element} resource - DataCite resource element.
+ * @returns {string} resourceTypeGeneral attribute.
+ */
+function resourceTypeGeneral(resource) {
+  const candidates = [];
+  elementChildren(resource).forEach(function (child) {
+    if (child.localName === 'resourceType') {
+      candidates.push(child);
+    }
+    if (child.localName === 'types') {
+      directChildrenByLocalName(child, 'resourceType').forEach(function (nested) {
+        candidates.push(nested);
       });
+    }
+  });
+  return candidates[0] ? (candidates[0].getAttribute('resourceTypeGeneral') || '') : '';
+}
+
+/**
+ * Read Resource Information fields from a DataCite document.
+ * The first resource in the kernel-4 namespace, or with no namespace, wins.
+ * @param {Document} xmlDoc - Parsed DataCite XML.
+ * @returns {{doi: string, year: string, resourceType: string, version: string, language: string, titles: Array<{type: string, text: string}>}}
+ */
+function readResourceInformation(xmlDoc) {
+  const empty = { doi: '', year: '', resourceType: '', version: '', language: '', titles: [] };
+  if (!xmlDoc || typeof xmlDoc.getElementsByTagName !== 'function') {
+    return empty;
   }
-  const Processor = typeof XSLTProcessor !== 'undefined' ? XSLTProcessor : window.XSLTProcessor;
-  if (typeof Processor !== 'function') throw new Error('This browser does not support Resource Information XSLT import.');
-  const processor = new Processor();
-  processor.importStylesheet(await resourceInformationXsltPromise);
-  const mapped = processor.transformToDocument(xmlDoc);
-  if (!mapped?.documentElement || mapped.querySelector('parsererror')) {
-    throw new Error('Resource Information transformation failed.');
+  const resource = Array.from(xmlDoc.getElementsByTagName('*')).find(function (element) {
+    return element.localName === 'resource' && isImportableDataCiteElement(element);
+  });
+  if (!resource) {
+    return empty;
   }
-  return mapped;
+  const titles = [];
+  directChildrenByLocalName(resource, 'titles').forEach(function (titlesNode) {
+    directChildrenByLocalName(titlesNode, 'title').forEach(function (titleNode) {
+      titles.push({
+        type: titleNode.getAttribute('titleType') || '',
+        text: String(titleNode.textContent || '').trim()
+      });
+    });
+  });
+  return {
+    doi: directChildText(resource, 'identifier'),
+    year: directChildText(resource, 'publicationYear'),
+    resourceType: resourceTypeGeneral(resource),
+    version: directChildText(resource, 'version'),
+    language: directChildText(resource, 'language'),
+    titles: titles
+  };
 }
 
 /**
  * Resolve imported vocabulary names to the options available in this edition.
- * @param {Document} mapped Resource Information XSLT output.
+ * @param {{doi?: string, year?: string, resourceType?: string, version?: string, language?: string, titles?: Array<{type?: string, text?: string}>}} fields
+ *   Fields read from the DataCite resource.
  * @param {Record<string, string>} languageMapping Language code to option ID.
  * @param {Record<string, string>} titleTypeMapping DataCite title type to option ID.
  * @returns {Object} Ordered fields and titles for the Resource Information controller.
  */
-function parseResourceInformationMap(mapped, languageMapping, titleTypeMapping) {
-  const root = mapped.documentElement;
-  if (root.localName !== 'ResourceInformation') throw new Error('Unexpected Resource Information map.');
-  const value = name => String(root.getElementsByTagName(name)[0]?.textContent || '').trim();
+function parseResourceInformationMap(fields, languageMapping, titleTypeMapping) {
+  const source = fields || {};
   const typeSelect = document.getElementById('input-resourceinformation-resourcetype');
   const typeOption = typeSelect && resourceTypeUtils.findResourceTypeOption(
-    Array.from(typeSelect.options), value('ResourceType'));
+    Array.from(typeSelect.options), source.resourceType || '');
   return {
-    doi: value('Doi'), year: value('Year'),
+    doi: String(source.doi || '').trim(),
+    year: String(source.year || '').trim(),
     resourceTypeId: typeOption?.value || '',
-    version: value('Version'),
-    languageId: languageMapping[value('Language').toLowerCase()] ||
+    version: String(source.version || '').trim(),
+    languageId: languageMapping[String(source.language || '').trim().toLowerCase()] ||
       document.getElementById('input-resourceinformation-language')?.value || '',
-    titles: Array.from(root.getElementsByTagName('Title')).map((node, position) => ({
+    titles: (source.titles || []).map((title, position) => ({
       key: position === 0 ? 'main' : `import-${position}`,
-      text: String(node.textContent || '').trim(),
-      typeId: mapTitleType(node.getAttribute('type'), titleTypeMapping),
+      text: String(title.text || '').trim(),
+      typeId: mapTitleType(title.type, titleTypeMapping),
       position
     }))
   };
@@ -95,120 +162,41 @@ function createRelatedWorksImportError(message, cause) {
   return error;
 }
 
-/** Clears the cached Related Works stylesheet, primarily for isolated tests. */
-function resetRelatedWorksXsltCache() {
-  relatedWorksXsltDocumentPromise = null;
-}
-
 /**
- * Loads and caches the browser-side Related Works import stylesheet.
- * @returns {Promise<Document>} Parsed XSLT document.
- */
-async function loadRelatedWorksXsltDocument() {
-  if (relatedWorksXsltDocumentPromise) {
-    return relatedWorksXsltDocumentPromise;
-  }
-
-  relatedWorksXsltDocumentPromise = (async function () {
-    if (typeof fetch !== 'function') {
-      throw new Error('Fetch API is not available.');
-    }
-
-    const response = await fetch(RELATED_WORK_XSLT_URL, { credentials: 'same-origin' });
-    if (!response.ok) {
-      throw new Error(`Stylesheet request failed with status ${response.status}.`);
-    }
-
-    const source = await response.text();
-    const stylesheet = new DOMParser().parseFromString(source, 'application/xml');
-    if (stylesheet.getElementsByTagName('parsererror').length > 0) {
-      throw new Error('Stylesheet is not valid XML.');
-    }
-
-    return stylesheet;
-  })().catch(function (error) {
-    relatedWorksXsltDocumentPromise = null;
-    throw createRelatedWorksImportError('Could not load the Related Works import stylesheet.', error);
-  });
-
-  return relatedWorksXsltDocumentPromise;
-}
-
-/**
- * Transforms DataCite Related Identifiers into ELMO's internal RelatedWorks map.
+ * Read DataCite related identifiers as Related Works card entries.
+ * Both the parent and the identifier must be kernel-4 or have no namespace.
  * @param {Document} xmlDoc - Uploaded metadata document.
- * @param {Object} [options] - Transformation options.
+ * @param {Object} [options] - Read options.
  * @param {boolean} [options.excludeIsCollectedBy=false] - Leave Used Instruments to their form group.
- * @returns {Promise<Document>} Transformed RelatedWorks document.
- */
-async function transformRelatedWorksDocument(xmlDoc, options = {}) {
-  const Processor = typeof XSLTProcessor !== 'undefined'
-    ? XSLTProcessor
-    : (typeof window !== 'undefined' ? window.XSLTProcessor : null);
-  if (typeof Processor !== 'function') {
-    throw createRelatedWorksImportError('This browser does not support the Related Works XSLT import.');
-  }
-
-  try {
-    const stylesheet = await loadRelatedWorksXsltDocument();
-    const processor = new Processor();
-    processor.importStylesheet(stylesheet);
-    processor.setParameter(
-      null,
-      'excludeIsCollectedBy',
-      options.excludeIsCollectedBy === true ? 'true' : 'false'
-    );
-    const transformedDocument = processor.transformToDocument(xmlDoc);
-    if (!transformedDocument
-      || transformedDocument.getElementsByTagName('parsererror').length > 0
-      || !transformedDocument.documentElement) {
-      throw new Error('The stylesheet returned an invalid XML document.');
-    }
-    return transformedDocument;
-  } catch (error) {
-    if (error && error.message === 'This browser does not support the Related Works XSLT import.') {
-      throw error;
-    }
-    throw createRelatedWorksImportError('Could not transform Related Works from the uploaded XML file.', error);
-  }
-}
-
-/**
- * Finds a direct element child by local name without assuming a namespace.
- * @param {Node|null} node - Parent node.
- * @param {string} localName - Child local name.
- * @returns {Element|null} Matching direct child.
- */
-function findDirectChildByLocalName(node, localName) {
-  return Array.from(node ? node.childNodes : []).find(function (child) {
-    return child.nodeType === 1 && child.localName === localName;
-  }) || null;
-}
-
-/**
- * Converts a transformed RelatedWorks document into card payload entries.
- * @param {Document} transformedDocument - Result of the import XSLT.
  * @returns {Array<{identifier: string, relation: string, relationId: string, identifierType: string}>}
  */
-function parseRelatedWorksMap(transformedDocument) {
-  if (!transformedDocument || !transformedDocument.documentElement) {
-    throw createRelatedWorksImportError('The Related Works transformation returned no document.');
+function readRelatedWorks(xmlDoc, options = {}) {
+  if (!xmlDoc || typeof xmlDoc.getElementsByTagName !== 'function') {
+    return [];
   }
-
-  return Array.from(transformedDocument.getElementsByTagName('RelatedWork')).map(function (workNode) {
-    const identifierNode = findDirectChildByLocalName(workNode, 'Identifier');
-    const relationNode = findDirectChildByLocalName(workNode, 'Relation');
-    const relationNameNode = findDirectChildByLocalName(relationNode, 'name');
-    const identifierTypeNode = findDirectChildByLocalName(workNode, 'IdentifierType');
-    const identifierTypeNameNode = findDirectChildByLocalName(identifierTypeNode, 'name');
-
-    return {
-      identifier: String(identifierNode ? identifierNode.textContent : '').trim(),
-      relation: String(relationNameNode ? relationNameNode.textContent : '').trim(),
-      relationId: '',
-      identifierType: String(identifierTypeNameNode ? identifierTypeNameNode.textContent : '').trim()
-    };
+  const excludeIsCollectedBy = options.excludeIsCollectedBy === true;
+  const entries = [];
+  Array.from(xmlDoc.getElementsByTagName('*')).forEach(function (node) {
+    if (node.localName !== 'relatedIdentifiers' || !isImportableDataCiteElement(node)) {
+      return;
+    }
+    directChildrenByLocalName(node, 'relatedIdentifier').forEach(function (identifierNode) {
+      if (!isImportableDataCiteElement(identifierNode)) {
+        return;
+      }
+      const relation = identifierNode.getAttribute('relationType') || '';
+      if (excludeIsCollectedBy && relation === 'IsCollectedBy') {
+        return;
+      }
+      entries.push({
+        identifier: String(identifierNode.textContent || '').trim(),
+        relation: relation,
+        relationId: '',
+        identifierType: identifierNode.getAttribute('relatedIdentifierType') || ''
+      });
+    });
   });
+  return entries;
 }
 
 /**
@@ -1277,16 +1265,14 @@ async function processKeywords(xmlDoc, resolver) {
 }
 
 /**
- * Transforms Related Identifiers into the internal RelatedWorks map and rebuilds
- * the card stack in batches. When showUsedInstruments is active,
- * relationType="IsCollectedBy" is filtered by the XSLT and remains owned by
+ * Reads Related Identifiers into card entries and rebuilds the card stack in batches.
+ * When showUsedInstruments is active, relationType="IsCollectedBy" stays with
  * processUsedInstruments().
  * @param {Document} xmlDoc - The parsed XML document
  * @param {Function} resolver - Kept for backwards-compatible callers
  * @param {Object} [options] - Import and rendering options
  * @param {Function} [options.onProgress] - Receives {processed, total}
  * @param {number} [options.batchSize=50] - Number of cards per render batch
- * @param {Function} [options.transformRelatedWorksDocument] - Test seam for the XSLT transform
  * @returns {Promise<Array<Record<string, string>>>} Imported entries in XML order
  */
 async function processRelatedWorks(xmlDoc, resolver, options = {}) {
@@ -1309,13 +1295,9 @@ async function processRelatedWorks(xmlDoc, resolver, options = {}) {
   }
 
   const showUsedInstruments = window.ELMO_FEATURES && window.ELMO_FEATURES.showUsedInstruments;
-  const transform = typeof options.transformRelatedWorksDocument === 'function'
-    ? options.transformRelatedWorksDocument
-    : transformRelatedWorksDocument;
-  const transformedDocument = await transform(xmlDoc, {
+  const entries = readRelatedWorks(xmlDoc, {
     excludeIsCollectedBy: Boolean(showUsedInstruments)
   });
-  const entries = parseRelatedWorksMap(transformedDocument);
 
   try {
     await Promise.resolve(relatedWorkStack.setRelatedWorks(entries, {
@@ -1481,7 +1463,7 @@ async function loadXmlToForm(xmlDoc, options = {}) {
   const defaultNS = resourceNode.namespaceURI || 'http://datacite.org/schema/kernel-4';
   const resolver = prefix => prefix === 'ns' ? defaultNS : '';
 
-  const mappedResource = await transformResourceInformationDocument(xmlDoc);
+  const mappedResource = readResourceInformation(xmlDoc);
   if (!window.resourceInformation?.setResourceInformation) {
     throw new Error('Resource Information form is not initialized.');
   }
@@ -1549,7 +1531,7 @@ if (typeof module !== 'undefined' && module.exports) {
         normalizeResourceTypeGeneral: resourceTypeUtils.normalizeResourceTypeGeneral,
         findResourceTypeOption: resourceTypeUtils.findResourceTypeOption,
         processResourceType,
-        transformResourceInformationDocument,
+        readResourceInformation,
         parseResourceInformationMap,
         extractLicenseIdentifier,
         extractLicenseMetadata,
@@ -1574,10 +1556,7 @@ if (typeof module !== 'undefined' && module.exports) {
         getGeoLocationData,
         fillSpatialFields,
         fillTemporalFields,
-        loadRelatedWorksXsltDocument,
-        transformRelatedWorksDocument,
-        parseRelatedWorksMap,
-        resetRelatedWorksXsltCache,
+        readRelatedWorks,
         processUsedInstruments,
         processDescriptions,
         processRelatedWorks,
