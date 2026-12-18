@@ -445,6 +445,43 @@ label.mandatory-field::after {
     }
 }
 
+/* Running count sits in the entry's left padding so the field grid still sums to 12. */
+#group-datasources > [data-source-row] {
+    position: relative;
+    padding-left: 2rem !important;
+}
+
+#group-datasources > [data-source-row] > [data-source-index] {
+    position: absolute;
+    inset-inline-start: 0.3rem;
+    top: 0.45rem;
+    width: 1.35rem;
+    height: 1.35rem;
+    margin: 0;
+    padding: 0 !important;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--bs-emphasis-color);
+    background: var(--bs-tertiary-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.25rem;
+}
+
+@media (max-width: 768.98px) {
+    #group-datasources > [data-source-row] {
+        padding-left: 1.7rem !important;
+    }
+
+    #group-datasources > [data-source-row] > [data-source-index] {
+        inset-inline-start: 0.15rem;
+        top: 0.2rem;
+        width: 1.2rem;
+        height: 1.2rem;
+        font-size: 0.75rem;
+    }
+}
+
 .map-panel {
     height: 500px;
     width: 100%;

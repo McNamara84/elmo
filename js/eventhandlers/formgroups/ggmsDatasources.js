@@ -121,16 +121,17 @@ $(document).ready(function () {
     }
 
     /**
-     * Column order inside an entry. Type and Description always share the first row;
-     * the remove button is always the last column.
+     * Column order inside an entry. The display-only index stays first.
+     * Type and Description share the first field row; the remove button is always last.
      */
-    const COLUMN_ORDER = ['type', 'description', 'details', 'compensation', 'modelName', 'identifier', 'identifierType', 'satellite', 'remove'];
+    const COLUMN_ORDER = ['index', 'type', 'description', 'details', 'compensation', 'modelName', 'identifier', 'identifierType', 'satellite', 'remove'];
 
     /**
      * Bootstrap column classes per column. On xs/sm the last visible field uses 11 columns
      * so that the remove button (1 column) ends the last row; md/lg rows also sum to 12.
      */
     const BASE_COLUMN_LAYOUT = {
+        index: 'col-auto',
         type: 'col-6 col-md-3',
         description: 'col-6 col-md-3',
         details: 'col-11 col-md-5',
@@ -152,6 +153,7 @@ $(document).ready(function () {
     function getLayoutColumns(row) {
         const colOf = selector => row.find(selector).closest('div[class*="col-"]');
         return {
+            index: row.children('[data-source-index]'),
             type: colOf('select[name="datasource_type[]"]'),
             description: colOf('textarea[name="datasource_description[]"]'),
             details: colOf('select[name="datasource_details[]"]'),
@@ -250,6 +252,15 @@ $(document).ready(function () {
         updateRequiredAttributes(row);
         resetValidationDisplay(row);
         applyDatasourceHelpStatus();
+    }
+
+    /**
+     * Writes 1, 2, 3… on the entries in DOM order. The count ignores type.
+     */
+    function renumberDataSources() {
+        datasourceGroup.children('.row').each(function (index) {
+            $(this).children('[data-source-index]').find('.data-source-index-value').text(String(index + 1));
+        });
     }
 
     /**
@@ -377,6 +388,7 @@ $(document).ready(function () {
         initializeRowWidgets(newRow);
 
         datasourceGroup.append(newRow);
+        renumberDataSources();
         // The template is cloned at page load, possibly before the language file arrived.
         window.applyTranslationsTo?.(newRow);
         applyDatasourceHelpStatus();
@@ -396,6 +408,7 @@ $(document).ready(function () {
         }
 
         row.remove();
+        renumberDataSources();
         applyDatasourceHelpStatus();
     });
 
@@ -432,6 +445,7 @@ $(document).ready(function () {
             updateRowState(row);
             initializeRowWidgets(row);
         });
+        renumberDataSources();
     }
 
     initializeAllDatasourceRows();
