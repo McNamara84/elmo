@@ -283,7 +283,7 @@ final class DoiControllerTest extends TestCase
         $this->assertSame($titleType, $actual['attributes']['titles'][1]['titleType']);
     }
 
-    public function testLookupNormalizesHtmlBreakTagsInDescriptionsWithoutDecodingEntities(): void
+    public function testLookupNormalizesHtmlBreakTagsAndDecodesDescriptionEntities(): void
     {
         $response = [
             'data' => [
@@ -312,7 +312,7 @@ final class DoiControllerTest extends TestCase
 
         $this->assertTrue($actual['found']);
         $this->assertSame(
-            "First paragraph.\n\nSecond line.\nThird line.\nFourth.\nFifth.\n - gaps &gt; 40s (m&lt;20)",
+            "First paragraph.\n\nSecond line.\nThird line.\nFourth.\nFifth.\n - gaps > 40s (m<20)",
             $actual['attributes']['descriptions'][0]['description']
         );
         $this->assertSame(

@@ -45,16 +45,32 @@ function leafChildren(node) {
 }
 
 /**
+ * Decodes `&gt;`, `&lt;`, and `&amp;` in imported description text so the form
+ * stores the real characters. `&amp;` is decoded last so `&amp;gt;` becomes
+ * `&gt;` rather than `>`.
+ * @param {string} text
+ * @returns {string}
+ */
+function decodeDescriptionHtmlEntities(text) {
+  return text
+    .replace(/&gt;/gi, '>')
+    .replace(/&lt;/gi, '<')
+    .replace(/&amp;/gi, '&');
+}
+
+/**
  * Normalizes HTML break tags and CRLF/CR line endings in imported descriptions
- * to plain LF newlines without altering other text or HTML entities.
+ * to plain LF newlines, then decodes `&gt;`, `&lt;`, and `&amp;`.
  * @param {string|null|undefined} text
  * @returns {string}
  */
 function normalizeDescriptionLineBreaks(text) {
-  return String(text ?? '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/<br\s*\/?>\n?/gi, '\n')
-    .trim();
+  return decodeDescriptionHtmlEntities(
+    String(text ?? '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/<br\s*\/?>\n?/gi, '\n')
+      .trim()
+  );
 }
 
 /**
@@ -876,6 +892,7 @@ if (typeof module !== 'undefined' && module.exports) {
     ICGEM_NAMESPACE_URI,
     detectXmlSchema,
     normalizeDescriptionLineBreaks,
+    decodeDescriptionHtmlEntities,
     extractDescriptionText,
     parseIcgemXml,
     leafChildren,

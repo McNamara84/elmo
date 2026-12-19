@@ -498,7 +498,7 @@ describe('doiPrefill.js', () => {
       expect($('#input-description-Methods').val()).toBe('Used method X.');
     });
 
-    test('converts HTML br tags and CRLF line endings to LF without decoding entities', () => {
+    test('converts HTML br tags and CRLF line endings to LF and decodes entities', () => {
       mod.prefillDescriptions([
         {
           descriptionType: 'Abstract',
@@ -511,7 +511,7 @@ describe('doiPrefill.js', () => {
       ]);
 
       expect($('#input-abstract').val()).toBe(
-        'First paragraph.\n\nSecond line.\nThird.\nFourth.\nFifth.\n - gaps &gt; 40s (m&lt;20)'
+        'First paragraph.\n\nSecond line.\nThird.\nFourth.\nFifth.\n - gaps > 40s (m<20)'
       );
       expect($('#input-description-Methods').val()).toBe('Step 1.\n\nStep 2.');
     });
