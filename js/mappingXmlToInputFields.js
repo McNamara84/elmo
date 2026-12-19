@@ -6,6 +6,7 @@
  * and reads window.loadXmlToForm.
  */
 import { THESAURUS_CONFIG } from './thesaurusConfig.js';
+import { extractDescriptionText } from './descriptionText.js';
 import {
   classifyDoiSubject,
   importThesaurusKeyword,
@@ -13,9 +14,6 @@ import {
   thesaurusTargets,
 } from './thesauriHelpers.js';
 
-var descriptionText = typeof module !== 'undefined' && module.exports
-  ? require('./descriptionText')
-  : window.descriptionText;
 var resourceTypeUtils = typeof module !== 'undefined' && module.exports
   ? require('./resourceTypeUtils')
   : window.resourceTypeUtils;
@@ -1122,7 +1120,7 @@ function processDescriptions(xmlDoc, resolver) {
   for (let i = 0; i < descriptionNodes.snapshotLength; i++) {
     const descriptionNode = descriptionNodes.snapshotItem(i);
     const descriptionType = descriptionNode.getAttribute("descriptionType");
-    const content = descriptionText.extractDescriptionText(descriptionNode);
+    const content = extractDescriptionText(descriptionNode);
 
     if (staticMapping[descriptionType]) {
       // Abstract: static field
