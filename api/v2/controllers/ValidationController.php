@@ -100,6 +100,7 @@ class ValidationController
         if ($result->num_rows > 0) {
             $identifierTypes = [];
             while ($row = $result->fetch_assoc()) {
+                $pattern = $this->normalizePatternForType((string) $row['name'], (string) ($row['pattern'] ?? ''));
                 $identifierTypes[] = [
                     'name' => $row['name'],
                     'pattern' => IdentifierTypePatterns::validationPattern($row),
@@ -188,6 +189,7 @@ class ValidationController
             }
             $identifierTypes = [];
             while ($row = $result->fetch_assoc()) {
+                $pattern = $this->normalizePatternForType((string) $row['name'], (string) ($row['pattern'] ?? ''));
                 $identifierTypes[] = [
                     'name' => $row['name'],
                     'pattern' => IdentifierTypePatterns::validationPattern($row),
@@ -226,6 +228,7 @@ class ValidationController
             }
             $identifierTypes = [];
             while ($row = $result->fetch_assoc()) {
+                $pattern = $this->normalizePatternForType((string) $row['name'], (string) ($row['pattern'] ?? ''));
                 $identifierTypes[] = [
                     'name' => $row['name'],
                     'pattern' => IdentifierTypePatterns::validationPattern($row),
@@ -240,5 +243,16 @@ class ValidationController
             http_response_code(500);
             echo json_encode(['error' => 'An error occurred while retrieving identifier types']);
         }
+    }
+
+    /**
+     * Temporary override for URL identifier validation.
+     *
+     * Forces URL pattern to accept any value starting with "http", regardless
+     * of the source pattern (including ERNIE cache).
+     */
+    private function normalizePatternForType(string $name, string $pattern): string
+    {
+        return strcasecmp(trim($name), 'URL') === 0 ? '^http.*$' : $pattern;
     }
 }
