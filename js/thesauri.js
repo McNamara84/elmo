@@ -1024,6 +1024,10 @@ $(document).ready(function () {
         }
     }
 
+    function dispatchKeywordsReady() {
+        document.dispatchEvent(new CustomEvent('keywordsReady'));
+    }
+
     /**
      * GGMs-specific root node constraints that narrow each thesaurus tree
      * when ELMO_FEATURES.showGGMsProperties is enabled.
@@ -1160,6 +1164,7 @@ $(document).ready(function () {
                         const formGroup = document.getElementById('thesaurusKeywordsFormGroup');
                         if (formGroup) formGroup.style.display = '';
 
+                        dispatchKeywordsReady();
                         markThesauriReady();
                     })
                     .catch(function (error) {
