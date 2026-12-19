@@ -95,7 +95,7 @@ if ($showMslMode) {
     include $baseDir . 'formgroups/originatingLaboratory.html';
 }
 if ($showGGMsProperties) {
-    include $baseDir . 'formgroups/GGMsDescriptions.html';
+    include $baseDir . 'formgroups/ggms-descriptions.html';
 } else {
     include $baseDir . 'formgroups/descriptions.html';
 }

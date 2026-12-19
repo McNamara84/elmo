@@ -36,7 +36,7 @@ const LAYOUTS = [
   },
   {
     name: 'GEM',
-    template: 'formgroups/GGMsDescriptions.html',
+    template: 'formgroups/ggms-descriptions.html',
     gem: true,
     fields: [
       'input-abstract', 'input-general-model-description', 'input-input-data',

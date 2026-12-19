@@ -27,7 +27,7 @@ describe('clear.js – GGMs / ICGEM specific behaviour', () => {
     let clearModule;
 
     const GGMS_DOM = `
-        <!-- ── GGMs Descriptions (GGMsDescriptions.html) ── -->
+        <!-- ── GGMs Descriptions (ggms-descriptions.html) ── -->
         <div id="accordion-description">
             <textarea class="textarea-description" id="input-abstract"
                 name="descriptionAbstract">Abstract text</textarea>

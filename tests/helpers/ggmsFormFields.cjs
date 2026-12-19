@@ -16,7 +16,7 @@ const GGM_FORMGROUP_FILES = [
   'formgroups/ggms-properties.html',
   'formgroups/ggms-model-types.html',
   'formgroups/ggms-data-sources.html',
-  'formgroups/GGMsDescriptions.html',
+  'formgroups/ggms-descriptions.html',
 ];
 
 /**
