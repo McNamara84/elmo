@@ -285,6 +285,9 @@ function normalizeRelationType(relationType) {
 }
 
 // Shared by XML upload and DOI prefill in the browser and in Jest.
+var descriptionText = typeof module !== 'undefined' && module.exports
+  ? require('./descriptionText')
+  : window.descriptionText;
 var resourceTypeUtils = typeof module !== 'undefined' && module.exports
   ? require('./resourceTypeUtils')
   : window.resourceTypeUtils;
@@ -450,32 +453,6 @@ function prefillContributors(contributors) {
 }
 
 /**
- * Decodes named and numeric HTML character references in imported description
- * text so the form stores the real characters. Raw `<` is escaped first so the
- * HTML parser does not treat comparison signs as tags.
- * @param {string} text
- * @returns {string}
- */
-function decodeDescriptionHtmlEntities(text) {
-  return decodeHtmlEntities(String(text).replace(/</g, '&lt;'));
-}
-
-/**
- * Normalizes HTML break tags and CRLF/CR line endings in imported descriptions
- * to plain LF newlines, then decodes HTML character references.
- * @param {string|null|undefined} text
- * @returns {string}
- */
-function normalizeDescriptionLineBreaks(text) {
-  return decodeDescriptionHtmlEntities(
-    String(text ?? '')
-      .replace(/\r\n?/g, '\n')
-      .replace(/<br\s*\/?>\n?/gi, '\n')
-      .trim()
-  );
-}
-
-/**
  * Maps descriptions by descriptionType.
  */
 function prefillDescriptions(descriptions) {
@@ -486,7 +463,7 @@ function prefillDescriptions(descriptions) {
 
   descriptions.forEach(d => {
     const type = d.descriptionType || '';
-    const content = normalizeDescriptionLineBreaks(d.description);
+    const content = descriptionText.normalizeDescriptionText(d.description);
 
     if (staticMapping[type]) {
       $(`#${staticMapping[type]}`).val(content);
@@ -853,8 +830,6 @@ if (typeof window !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     decodeHtmlEntities,
-    decodeDescriptionHtmlEntities,
-    normalizeDescriptionLineBreaks,
     normalizeRole,
     normalizeRelationType,
     normalizeResourceTypeGeneral: resourceTypeUtils.normalizeResourceTypeGeneral,

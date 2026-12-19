@@ -8,6 +8,10 @@
 
 const ICGEM_NAMESPACE_URI = 'http://icgem.gfz.de/schema';
 
+var descriptionText = typeof module !== 'undefined' && module.exports
+  ? require('./descriptionText')
+  : window.descriptionText;
+
 // ─── Schema detection ────────────────────────────────────────────────────────
 
 /**
@@ -42,73 +46,6 @@ function leafChildren(node) {
     }
   }
   return dict;
-}
-
-/**
- * Decodes named and numeric HTML character references in imported description
- * text so the form stores the real characters. Raw `<` is escaped first so the
- * HTML parser does not treat comparison signs as tags.
- * @param {string} text
- * @returns {string}
- */
-function decodeDescriptionHtmlEntities(text) {
-  const textarea = document.createElement('textarea');
-  textarea.innerHTML = String(text).replace(/</g, '&lt;');
-  return textarea.value;
-}
-
-/**
- * Normalizes HTML break tags and CRLF/CR line endings in imported descriptions
- * to plain LF newlines, then decodes HTML character references.
- * @param {string|null|undefined} text
- * @returns {string}
- */
-function normalizeDescriptionLineBreaks(text) {
-  return decodeDescriptionHtmlEntities(
-    String(text ?? '')
-      .replace(/\r\n?/g, '\n')
-      .replace(/<br\s*\/?>\n?/gi, '\n')
-      .trim()
-  );
-}
-
-/**
- * Recursively extracts plain text from an XML <description> node, converting
- * XML <br/> child elements into LF newlines while skipping comments/PIs.
- * @param {Node} node
- * @returns {string}
- */
-function extractDescriptionTextRaw(node) {
-  let result = '';
-  let prevWasBr = false;
-  for (const child of node.childNodes) {
-    if (child.nodeType === 1) {
-      if ((child.localName || child.nodeName || '').toLowerCase() === 'br') {
-        result += '\n';
-        prevWasBr = true;
-      } else {
-        result += extractDescriptionTextRaw(child);
-        prevWasBr = false;
-      }
-    } else if (child.nodeType === 3 || child.nodeType === 4) {
-      let chunk = child.nodeValue || '';
-      if (prevWasBr) {
-        chunk = chunk.replace(/^\r?\n/, '');
-        prevWasBr = false;
-      }
-      result += chunk;
-    }
-  }
-  return result;
-}
-
-/**
- * Extracts normalized plain text from an ICGEM XML <description> element.
- * @param {Node} node
- * @returns {string}
- */
-function extractDescriptionText(node) {
-  return normalizeDescriptionLineBreaks(extractDescriptionTextRaw(node));
 }
 
 /**
@@ -227,7 +164,7 @@ function parseIcgemXml(xmlDoc) {
     const n = descSnap.snapshotItem(i);
     descriptions.push({
       section: (n.getAttribute('section') || '').toLowerCase(),
-      content: extractDescriptionText(n)
+      content: descriptionText.extractDescriptionText(n)
     });
   }
 
@@ -890,9 +827,6 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     ICGEM_NAMESPACE_URI,
     detectXmlSchema,
-    normalizeDescriptionLineBreaks,
-    decodeDescriptionHtmlEntities,
-    extractDescriptionText,
     parseIcgemXml,
     leafChildren,
     selectOptionByText,

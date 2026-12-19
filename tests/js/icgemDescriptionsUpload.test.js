@@ -80,11 +80,22 @@ describe('ICGEM XML and DOI description import', () => {
     );
   });
 
-  test('normalizeDescriptionLineBreaks decodes named and numeric HTML entities after converting <br> tags', () => {
+  test('normalizeDescriptionText decodes HTML entities once after converting <br> tags and keeps other markup', () => {
+    const { normalizeDescriptionText } = require('../../js/descriptionText.js');
     const encoded = 'gaps &gt; 40s<br>m&lt;20 &amp; more n&le;200 &#62; &#x2265; &amp;gt; encoded';
-    const decoded = 'gaps > 40s\nm<20 & more n≤200 > ≥ &gt; encoded';
-    expect(icgemModule.normalizeDescriptionLineBreaks(encoded)).toBe(decoded);
-    expect(doiPrefillModule.normalizeDescriptionLineBreaks(encoded)).toBe(decoded);
+    expect(normalizeDescriptionText(encoded)).toBe('gaps > 40s\nm<20 & more n≤200 > ≥ &gt; encoded');
+    expect(normalizeDescriptionText('a<br/>\r\nb<BR />c')).toBe('a\nb\nc');
+    expect(normalizeDescriptionText('raw m<20 and <b>bold</b>')).toBe('raw m<20 and <b>bold</b>');
+    expect(normalizeDescriptionText(null)).toBe('');
+  });
+
+  test('extractDescriptionText treats XML <br/> elements like <br> text and ignores comments', () => {
+    const { extractDescriptionText } = require('../../js/descriptionText.js');
+    const xmlDoc = new DOMParser().parseFromString(
+      '<d><description>Line 1.<br/>\n<!-- note -->Line 2.<ns:br xmlns:ns="urn:x"/>Line &amp;gt; 3 m&lt;20</description></d>',
+      'application/xml'
+    );
+    expect(extractDescriptionText(xmlDoc.querySelector('description'))).toBe('Line 1.\nLine 2.\nLine > 3 m<20');
   });
 
   test(`DOI ${DOI_GOSG02S} prefill and ICGEM XML import store the same decoded Abstract`, () => {
