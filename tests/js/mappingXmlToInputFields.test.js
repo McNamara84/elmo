@@ -572,7 +572,7 @@ describe("mappingXmlToInputFields helpers", () => {
     });
   });
 
-  test("processDescriptions converts DataCite XML <br/> elements and legacy literal <br> tags to LF without decoding entities", () => {
+  test("processDescriptions converts DataCite XML <br/> elements and legacy literal <br> tags to LF and decodes HTML entities", () => {
     document.body.innerHTML = `
       <textarea id="input-abstract"></textarea>
       <div id="collapse-abstract" class="collapse"></div>
@@ -604,7 +604,7 @@ describe("mappingXmlToInputFields helpers", () => {
     ctx.processDescriptions(xmlDoc, nsResolver);
 
     expect(document.getElementById("input-abstract").value).toBe(
-      "First paragraph.\n\nSecond line.\nThird line.\n - gaps &gt; 40s (m < 20)"
+      "First paragraph.\n\nSecond line.\nThird line.\n - gaps > 40s (m < 20)"
     );
     expect(document.getElementById("input-description-Methods").value).toBe("Line A\nLine B");
     expect(document.getElementById("input-description-Other").value).toBe("Legacy \nbreak.");

@@ -292,7 +292,7 @@ final class DoiControllerTest extends TestCase
                     'descriptions' => [
                         [
                             'descriptionType' => 'Abstract',
-                            'description' => "First paragraph.<br><br>Second line.<br/>Third line.<BR />Fourth.<br>\nFifth.\r\n - gaps &gt; 40s (m&lt;20)",
+                            'description' => "First paragraph.<br><br>Second line.<br/>Third line.<BR />Fourth.<br>\nFifth.\r\n - gaps &gt; 40s (m&lt;20) n&le;200 &#8805;0",
                         ],
                         [
                             'descriptionType' => 'Methods',
@@ -312,7 +312,7 @@ final class DoiControllerTest extends TestCase
 
         $this->assertTrue($actual['found']);
         $this->assertSame(
-            "First paragraph.\n\nSecond line.\nThird line.\nFourth.\nFifth.\n - gaps > 40s (m<20)",
+            "First paragraph.\n\nSecond line.\nThird line.\nFourth.\nFifth.\n - gaps > 40s (m<20) n≤200 ≥0",
             $actual['attributes']['descriptions'][0]['description']
         );
         $this->assertSame(

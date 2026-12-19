@@ -1099,16 +1099,31 @@ function processSpatialTemporalCoverages(xmlDoc, resolver) {
 }
 
 /**
+ * Decodes named and numeric HTML character references in imported description
+ * text so the form stores the real characters. Raw `<` is escaped first so the
+ * HTML parser does not treat comparison signs as tags.
+ * @param {string} text
+ * @returns {string}
+ */
+function decodeDescriptionHtmlEntities(text) {
+  const textarea = document.createElement('textarea');
+  textarea.innerHTML = String(text).replace(/</g, '&lt;');
+  return textarea.value;
+}
+
+/**
  * Normalizes HTML break tags and CRLF/CR line endings in imported descriptions
- * to plain LF newlines without altering other text or HTML entities.
+ * to plain LF newlines, then decodes HTML character references.
  * @param {string|null|undefined} text
  * @returns {string}
  */
 function normalizeDescriptionLineBreaks(text) {
-  return String(text ?? '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/<br\s*\/?>\n?/gi, '\n')
-    .trim();
+  return decodeDescriptionHtmlEntities(
+    String(text ?? '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/<br\s*\/?>\n?/gi, '\n')
+      .trim()
+  );
 }
 
 /**
@@ -1612,6 +1627,7 @@ if (typeof module !== 'undefined' && module.exports) {
         readRelatedWorks,
         processUsedInstruments,
         normalizeDescriptionLineBreaks,
+        decodeDescriptionHtmlEntities,
         extractDescriptionText,
         processDescriptions,
         processRelatedWorks,

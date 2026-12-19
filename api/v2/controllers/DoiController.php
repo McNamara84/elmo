@@ -162,7 +162,7 @@ class DoiController
 
     /**
      * Normalizes HTML break tags and CRLF/CR line endings in description texts
-     * to plain LF newlines, then decodes `&gt;`, `&lt;`, and `&amp;`.
+     * to plain LF newlines, then decodes HTML character references.
      *
      * @param array<mixed> $descriptions
      * @return array<mixed>
@@ -180,18 +180,14 @@ class DoiController
 
     /**
      * Converts HTML <br> tags and CRLF/CR sequences into LF newlines, then
-     * decodes `&gt;`, `&lt;`, and `&amp;`. `&amp;` is decoded last so
-     * `&amp;gt;` becomes `&gt;` rather than `>`.
+     * decodes named and numeric HTML character references.
      */
     private function normalizeDescriptionLineBreaks(string $text): string
     {
         $normalized = str_replace(["\r\n", "\r"], "\n", $text);
         $normalized = preg_replace('/<br\s*\/?>\n?/i', "\n", $normalized) ?? $normalized;
 
-        $normalized = str_ireplace('&gt;', '>', $normalized);
-        $normalized = str_ireplace('&lt;', '<', $normalized);
-
-        return str_ireplace('&amp;', '&', $normalized);
+        return html_entity_decode($normalized, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     /**

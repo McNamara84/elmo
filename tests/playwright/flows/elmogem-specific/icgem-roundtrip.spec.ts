@@ -326,6 +326,24 @@ function normalizeText(value: string): string {
 }
 
 /**
+ * Decodes decimal and hex character references in reference description text.
+ *
+ * The browser XML parser used by the form turns `&#62;` into `>` and `&#8804;`
+ * into `≤`. fast-xml-parser leaves those references encoded, so the expected
+ * form and saved-XML values have to be decoded the same way before comparison.
+ * Named XML entities such as `&gt;` are already decoded by the parser.
+ */
+function decodeDescriptionCharRefs(value: string): string {
+  return value
+    .replace(/&#x([0-9a-fA-F]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#([0-9]+);/g, (_, dec: string) => String.fromCodePoint(Number.parseInt(dec, 10)));
+}
+
+function normalizeDescriptionText(value: string): string {
+  return normalizeText(decodeDescriptionCharRefs(value));
+}
+
+/**
  * Maps an ICGEM densityInformationType ("Constant", "Layer-specific",
  * "Density model") back onto the option value used by the density selects.
  * Mirrors reverseDensityType() in js/mappingXmlToInputFieldsIcgem.js.
@@ -412,7 +430,7 @@ function parseIcgemXmlFile(xmlPath: string): IcgemParsedData {
   const descriptionsNode = getNode(resource, 'descriptions') as Record<string, unknown> | undefined;
   const descList = descriptionsNode ? toArray(getNode(descriptionsNode, 'description')) : [];
   const abstractEl = descList.find((d: unknown) => (d as Record<string, unknown>)['descriptionType'] === 'Abstract');
-  const abstract = normalizeText(extractText(abstractEl));
+  const abstract = normalizeDescriptionText(extractText(abstractEl));
 
   // Date created
   const datesNode = getNode(resource, 'dates') as Record<string, unknown> | undefined;
@@ -580,7 +598,7 @@ function parseIcgemXmlFile(xmlPath: string): IcgemParsedData {
   for (const d of ggmDescList) {
     const section = String((d as Record<string, unknown>)['section'] ?? '').toLowerCase();
     if (!section) continue;
-    ggmDescriptions[section] = normalizeText(extractText(d));
+    ggmDescriptions[section] = normalizeDescriptionText(extractText(d));
   }
   const ggmAbstract = ggmDescriptions['abstract'] ?? '';
 

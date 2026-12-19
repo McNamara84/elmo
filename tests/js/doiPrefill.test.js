@@ -502,7 +502,7 @@ describe('doiPrefill.js', () => {
       mod.prefillDescriptions([
         {
           descriptionType: 'Abstract',
-          description: 'First paragraph.<br><br>Second line.<br/>Third.<BR />Fourth.<br>\nFifth.\r\n - gaps &gt; 40s (m&lt;20)',
+          description: 'First paragraph.<br><br>Second line.<br/>Third.<BR />Fourth.<br>\nFifth.\r\n - gaps &gt; 40s (m&lt;20) n&le;200 &#8805;0',
         },
         {
           descriptionType: 'Methods',
@@ -511,7 +511,7 @@ describe('doiPrefill.js', () => {
       ]);
 
       expect($('#input-abstract').val()).toBe(
-        'First paragraph.\n\nSecond line.\nThird.\nFourth.\nFifth.\n - gaps > 40s (m<20)'
+        'First paragraph.\n\nSecond line.\nThird.\nFourth.\nFifth.\n - gaps > 40s (m<20) n≤200 ≥0'
       );
       expect($('#input-description-Methods').val()).toBe('Step 1.\n\nStep 2.');
     });

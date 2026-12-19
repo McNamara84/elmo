@@ -3,7 +3,8 @@
  *
  * ICGEM XML description import and DOI prefill both normalize legacy literal
  * <br> tags, XML <br/> elements, and CRLF line endings to plain LF newlines,
- * then decode &gt;, &lt;, and &amp; so the form stores the real characters.
+ * then decode named and numeric HTML character references so the form stores
+ * the real characters.
  */
 
 const DOI_GOSG02S = '10.5880/icgem.2023.002';
@@ -79,13 +80,11 @@ describe('ICGEM XML and DOI description import', () => {
     );
   });
 
-  test('normalizeDescriptionLineBreaks decodes &gt;, &lt;, and &amp; after converting <br> tags', () => {
-    expect(icgemModule.normalizeDescriptionLineBreaks(
-      'gaps &gt; 40s<br>m&lt;20 &amp; more &amp;gt; encoded'
-    )).toBe('gaps > 40s\nm<20 & more &gt; encoded');
-    expect(doiPrefillModule.normalizeDescriptionLineBreaks(
-      'gaps &gt; 40s<br>m&lt;20 &amp; more &amp;gt; encoded'
-    )).toBe('gaps > 40s\nm<20 & more &gt; encoded');
+  test('normalizeDescriptionLineBreaks decodes named and numeric HTML entities after converting <br> tags', () => {
+    const encoded = 'gaps &gt; 40s<br>m&lt;20 &amp; more n&le;200 &#62; &#x2265; &amp;gt; encoded';
+    const decoded = 'gaps > 40s\nm<20 & more n≤200 > ≥ &gt; encoded';
+    expect(icgemModule.normalizeDescriptionLineBreaks(encoded)).toBe(decoded);
+    expect(doiPrefillModule.normalizeDescriptionLineBreaks(encoded)).toBe(decoded);
   });
 
   test(`DOI ${DOI_GOSG02S} prefill and ICGEM XML import store the same decoded Abstract`, () => {

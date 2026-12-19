@@ -85,7 +85,7 @@ Specific features of the resulting gravity field are the reduced striping artefa
       <grav:description section="Processing procedures">Processing procedures follow a full normal equation combination with variance component estimation.</grav:description>
       <grav:description section="Specific features of resulting gravity field">Specific features of the resulting gravity field are the reduced striping artefacts above degree 120.</grav:description>
       <grav:description section="Abstract">Static global gravity field model resolved up to degree and order 300, provided together with its time-variable coefficients.</grav:description>
-      <grav:description section="Other">Other remarks: the model is distributed with a companion set of calibrated error estimates.</grav:description>
+      <grav:description section="Other">Other remarks: the model is distributed with a companion set of calibrated error estimates. Signs: &#62; &#60; &#8804; &#8805; &#8776; &#177; &#215; &gt; &lt; ≤ ≈ ± ×</grav:description>
     </grav:descriptions>
   </grav:globalGravityProduct>
 </grav:envelope>
