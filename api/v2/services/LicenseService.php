@@ -46,23 +46,57 @@ final class LicenseService
             }
             throw new LicenseValidationException('Allowed licenses are currently unavailable. Please try again later.', 503);
         }
-        $matches = [];
-        foreach ($snapshot['licenses'] as $license) {
-            if ($automatic
-                ? self::isSpdxScheme($license['scheme_uri']) && strcasecmp($license['identifier'], $automaticLicense) === 0
-                : self::matchesMetadata($metadata, $license)) {
-                $matches[] = $license;
+        $matched = null;
+        if ($automatic) {
+            $matches = [];
+            foreach ($snapshot['licenses'] as $license) {
+                if (self::isSpdxScheme($license['scheme_uri']) && strcasecmp($license['identifier'], $automaticLicense) === 0) {
+                    $matches[] = $license;
+                }
             }
+            $matched = count($matches) === 1 ? $matches[0] : null;
+        } else {
+            $matched = self::findAllowedLicense($metadata, $snapshot['licenses']);
         }
-        if (count($matches) !== 1) {
+        if ($matched === null) {
             if ($automatic) {
                 return self::withMetadata($postData, null, null);
             }
             throw new LicenseValidationException('This license is not currently allowed for this Resource Type. Please choose an allowed license.');
         }
         require_once __DIR__ . '/LicenseRepository.php';
-        $mapped = (new LicenseRepository($connection))->map($matches, $ernie->getLicenseOrigin());
-        return self::withMetadata($postData, self::normalizeMetadata($matches[0]), $mapped[0]['rights_id']);
+        $mapped = (new LicenseRepository($connection))->map([$matched], $ernie->getLicenseOrigin());
+        return self::withMetadata($postData, self::normalizeMetadata($matched), $mapped[0]['rights_id']);
+    }
+
+    /**
+     * Prefer a unique identifier match, then a unique case-insensitive name containment match.
+     *
+     * @param array<string, mixed> $selection
+     * @param list<array<string, mixed>> $allowed
+     * @return array<string, mixed>|null
+     */
+    public static function findAllowedLicense(array $selection, array $allowed): ?array
+    {
+        $byIdentifier = [];
+        foreach ($allowed as $license) {
+            if (self::identifiersMatch($selection, $license)) {
+                $byIdentifier[] = $license;
+            }
+        }
+        if (count($byIdentifier) === 1) {
+            return $byIdentifier[0];
+        }
+        if (count($byIdentifier) > 1) {
+            return null;
+        }
+        $byName = [];
+        foreach ($allowed as $license) {
+            if (self::nameContainedInOption($selection, $license)) {
+                $byName[] = $license;
+            }
+        }
+        return count($byName) === 1 ? $byName[0] : null;
     }
 
     /**
@@ -71,12 +105,39 @@ final class LicenseService
      */
     public static function matchesMetadata(array $selection, array $allowed): bool
     {
-        if ($selection['identifier'] !== null) {
-            return self::identityKey($selection['identifier'], $selection['scheme_uri'])
-                === self::identityKey($allowed['identifier'], $allowed['scheme_uri'])
-                && ($selection['uri'] === null || $selection['uri'] === $allowed['uri']);
+        return self::identifiersMatch($selection, $allowed) || self::nameContainedInOption($selection, $allowed);
+    }
+
+    /**
+     * @param array<string, mixed> $selection
+     * @param array<string, mixed> $allowed
+     */
+    private static function identifiersMatch(array $selection, array $allowed): bool
+    {
+        if (($selection['identifier'] ?? null) === null || ($allowed['identifier'] ?? null) === null) {
+            return false;
         }
-        return $selection['uri'] !== null && $selection['uri'] === $allowed['uri'];
+        if (self::isSpdxScheme($selection['scheme_uri'] ?? null) || self::isSpdxScheme($allowed['scheme_uri'] ?? null)) {
+            return strcasecmp((string) $selection['identifier'], (string) $allowed['identifier']) === 0;
+        }
+        return $selection['identifier'] === $allowed['identifier'];
+    }
+
+    /**
+     * @param array<string, mixed> $selection
+     * @param array<string, mixed> $allowed
+     */
+    private static function nameContainedInOption(array $selection, array $allowed): bool
+    {
+        $name = mb_strtolower(trim((string) ($selection['name'] ?? '')));
+        if ($name === '') {
+            return false;
+        }
+        $option = (string) ($allowed['name'] ?? '');
+        if (($allowed['identifier'] ?? null) !== null && $allowed['identifier'] !== '') {
+            $option .= ' (' . $allowed['identifier'] . ')';
+        }
+        return str_contains(mb_strtolower($option), $name);
     }
 
     /**

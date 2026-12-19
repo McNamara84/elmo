@@ -102,7 +102,7 @@ final class LicenseSubmissionTest extends DatabaseTestCase
         self::assertSame(0, (int) $this->connection->query('SELECT COUNT(*) AS n FROM Resource')->fetch_assoc()['n']);
     }
 
-    public function testOtherTypeProfileOrTamperedUriIsRejected(): void
+    public function testOtherTypeOrProfileIsRejectedAndTamperedUriIsCanonicalized(): void
     {
         $original = $this->post();
         foreach (['software-elmo.json', 'dataset-elmo-msl.json', 'dataset-elmo-after-revocation.json'] as $fixture) {
@@ -114,10 +114,25 @@ final class LicenseSubmissionTest extends DatabaseTestCase
                 self::assertSame(422, $error->httpStatus);
             }
         }
+        $this->ernie->licenses = \LicenseService::decodeLicenses(file_get_contents(__DIR__ . '/fixtures/ernie-licenses/dataset-elmo.json'));
         $license = $this->ernie->licenses[0];
         $license['uri'] = 'https://attacker.example/terms';
-        $this->expectException(\LicenseValidationException::class);
-        \LicenseService::prepareSubmission($this->connection, $this->post($license), $this->ernie, true);
+        $prepared = \LicenseService::prepareSubmission($this->connection, $this->post($license), $this->ernie, true);
+        self::assertSame($this->ernie->licenses[0]['uri'], json_decode($prepared['licensePayload'], true)['license']['uri']);
+    }
+
+    public function testLowercaseSpdxIdentifierAndContainedNameAreAccepted(): void
+    {
+        $canonical = $this->ernie->licenses[0];
+        $lowercase = $canonical;
+        $lowercase['identifier'] = 'cc-by-4.0';
+        $lowercase['uri'] = 'https://creativecommons.org/licenses/by/4.0/legalcode';
+        $prepared = \LicenseService::prepareSubmission($this->connection, $this->post($lowercase), $this->ernie, true);
+        self::assertSame($canonical['identifier'], json_decode($prepared['licensePayload'], true)['license']['identifier']);
+
+        $byName = ['identifier' => null, 'name' => 'Creative Commons Attribution 4.0 International', 'uri' => null, 'scheme_uri' => null, 'scheme_name' => null];
+        $preparedByName = \LicenseService::prepareSubmission($this->connection, $this->post($byName), $this->ernie, true);
+        self::assertSame($canonical['identifier'], json_decode($preparedByName['licensePayload'], true)['license']['identifier']);
     }
 
     public function testMissingAndMalformedPayloadsDoNotFallBackToDefaultOrFirstRow(): void

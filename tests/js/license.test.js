@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 const $ = require('jquery');
 global.$ = global.jQuery = $;
-const { LicenseSelection, matches } = require('../../js/services/licenseService.js');
+const { LicenseSelection, matches, resolveMatch } = require('../../js/services/licenseService.js');
 
 const cc = { rights_id: 81, text: 'CC BY', rightsIdentifier: 'CC-BY-4.0', rightsURI: 'https://creativecommons.org/licenses/by/4.0/', schemeURI: 'https://spdx.org/licenses/' };
 const mit = { rights_id: 17, text: 'MIT', rightsIdentifier: 'MIT', rightsURI: 'https://opensource.org/license/mit/', schemeURI: 'https://spdx.org/licenses/' };
@@ -89,9 +89,32 @@ test('retains imported custom rights and full identifier versions in portable pa
 });
 
 test('schema identity controls matching and custom identifiers retain case', () => {
-  expect(matches({ identifier: 'MIT', scheme_uri: null }, { identifier: 'MIT', scheme_uri: 'https://spdx.org/licenses/' })).toBe(false);
+  expect(matches({ identifier: 'MIT', scheme_uri: null }, { identifier: 'MIT', scheme_uri: 'https://spdx.org/licenses/' })).toBe(true);
   expect(matches({ identifier: 'Custom', scheme_uri: null }, { identifier: 'custom', scheme_uri: null })).toBe(false);
   expect(matches({ identifier: 'cc-by-4.0', scheme_uri: 'https://spdx.org/licenses' }, { identifier: 'CC-BY-4.0', scheme_uri: 'https://spdx.org/licenses/' })).toBe(true);
+});
+
+test('matches SPDX id first, then a unique lowercased name contained in an option', () => {
+  const allowed = [
+    { identifier: 'MIT', name: 'MIT License', uri: mit.rightsURI, scheme_uri: mit.schemeURI },
+    { identifier: 'CC-BY-4.0', name: 'Creative Commons Attribution 4.0 International', uri: cc.rightsURI, scheme_uri: cc.schemeURI },
+  ];
+  expect(resolveMatch({
+    identifier: 'cc-by-4.0', name: 'Unrelated imported text', uri: 'https://creativecommons.org/licenses/by/4.0/legalcode',
+    scheme_uri: 'https://spdx.org/licenses/',
+  }, allowed).identifier).toBe('CC-BY-4.0');
+  expect(resolveMatch({
+    identifier: 'CC-BY-4.0', name: 'MIT License', uri: null, scheme_uri: 'https://spdx.org/licenses/',
+  }, allowed).identifier).toBe('CC-BY-4.0');
+  expect(resolveMatch({
+    identifier: null, name: 'creative commons attribution 4.0 international', uri: null, scheme_uri: null,
+  }, allowed).identifier).toBe('CC-BY-4.0');
+  expect(resolveMatch({
+    identifier: null, name: 'Creative Commons', uri: null, scheme_uri: null,
+  }, [
+    allowed[1],
+    { identifier: 'CC0-1.0', name: 'Creative Commons Zero v1.0 Universal', uri: null, scheme_uri: 'https://spdx.org/licenses/' },
+  ])).toBeNull();
 });
 
 test('an imported empty license stays empty even when CC BY is allowed', async () => {
@@ -121,4 +144,33 @@ test('matching imported rights preserve their original text until deliberately c
   expect(payload().name).toBe('Original attribution text');
   $(select()).val('17').trigger('change');
   expect(payload().name).toBe('MIT');
+});
+
+test('DOI-style lowercase SPDX ids and legalcode URIs select the allowed CC BY row', async () => {
+  document.getElementById('input-resourceinformation-resourcetype').value = '3';
+  await service.setMetadata({
+    identifier: 'cc-by-4.0',
+    name: 'Creative Commons Attribution 4.0 International',
+    uri: 'https://creativecommons.org/licenses/by/4.0/legalcode',
+    scheme_uri: 'https://spdx.org/licenses/',
+  });
+  expect(select().value).toBe('81');
+  expect(select().validity.valid).toBe(true);
+  expect(document.getElementById('license-availability').textContent).toBe('');
+});
+
+test('a contained imported name selects the list option when no identifier is present', async () => {
+  fetch.mockResolvedValue(response([
+    mit,
+    { ...cc, text: 'Creative Commons Attribution 4.0 International' },
+  ]));
+  document.getElementById('input-resourceinformation-resourcetype').value = '3';
+  await service.setMetadata({
+    identifier: null,
+    name: 'Creative Commons Attribution 4.0 International',
+    uri: null,
+    scheme_uri: null,
+  });
+  expect(select().value).toBe('81');
+  expect(select().validity.valid).toBe(true);
 });
