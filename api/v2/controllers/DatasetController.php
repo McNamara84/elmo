@@ -1193,19 +1193,19 @@ class DatasetController
         $outputFile = $this->generate_xml_path($id);
         // It saves the in-memory XML to a file on the disk.
         if (!@$dom->save($outputFile)) {
-            throw new Exception("Konnte XML-Datei nicht speichern: " . error_get_last()['message']);
+            throw new Exception("Couldn't save the XML file: " . error_get_last()['message']);
         }
         $savedXml = file_get_contents($outputFile);
         if ($savedXml === false) {
-            throw new Exception("Konnte XML-Datei nicht lesen: " . $outputFile);
+            throw new Exception("Couldn't read the XML file: " . $outputFile);
         }
         if (file_put_contents($outputFile, $this->encodeLiteralNewlineEscapes($savedXml)) === false) {
-            throw new Exception("Konnte XML-Datei nicht speichern: " . $outputFile);
+            throw new Exception("Couldn't save the XML file: " . $outputFile);
         }
 
-        // DB-Verbindung schließen
+        // Close the DB connection
         $stmt->close();
-        // Return the XML as a string (additionally to saving it)
+        // Return the XML as a string (in addition to saving it)
         return $this->encodeLiteralNewlineEscapes($xml->asXML() ?: '');
     }
 
