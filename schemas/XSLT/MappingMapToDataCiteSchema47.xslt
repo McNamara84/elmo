@@ -67,6 +67,23 @@ http://www.altova.com/mapforce
 			</xsl:otherwise>
 		</xsl:choose>
 	</xsl:template>
+	<!-- Removes trailing zeros after the decimal point (DECIMAL padding); keeps all significant digits. -->
+	<xsl:template name="trim-zeros">
+    	<xsl:param name="v"/>
+    	<xsl:choose>
+        	<xsl:when test="contains($v,'.') and substring($v, string-length($v)) = '0'">
+            	<xsl:call-template name="trim-zeros">
+                	<xsl:with-param name="v" select="substring($v, 1, string-length($v) - 1)"/>
+	            </xsl:call-template>
+    	    </xsl:when>
+        	<xsl:when test="substring($v, string-length($v)) = '.'">
+	            <xsl:value-of select="substring($v, 1, string-length($v) - 1)"/>
+    	    </xsl:when>
+        	<xsl:otherwise>
+	            <xsl:value-of select="$v"/>
+    	    </xsl:otherwise>
+	    </xsl:choose>
+	</xsl:template>
 	<xsl:template match="/">
 		<xsl:variable name="var1_initial" select="."/>
 		<resource xmlns="http://datacite.org/schema/kernel-4">
@@ -603,20 +620,23 @@ http://www.altova.com/mapforce
 						</version>
 					</xsl:for-each>
 				</xsl:if>
-				<rightsList>
-					<rights>
-						<xsl:attribute name="rightsURI" namespace="">
-							<xsl:value-of select="*[local-name()='Rights' and namespace-uri()='']/*[local-name()='rightsURI' and namespace-uri()='']"/>
-						</xsl:attribute>
-						<xsl:attribute name="rightsIdentifier" namespace="">
-							<xsl:value-of select="*[local-name()='Rights' and namespace-uri()='']/*[local-name()='rightsIdentifier' and namespace-uri()='']"/>
-						</xsl:attribute>
-						<xsl:attribute name="rightsIdentifierScheme" namespace="">SPDX</xsl:attribute>
-						<xsl:attribute name="schemeURI" namespace="">https://spdx.org/licenses/</xsl:attribute>
-						<xsl:attribute name="xml:lang">en</xsl:attribute>
-						<xsl:value-of select="*[local-name()='Rights' and namespace-uri()='']/*[local-name()='text' and namespace-uri()='']"/>
-					</rights>
-				</rightsList>
+                <xsl:for-each select="Rights">
+                    <rightsList><rights>
+                        <xsl:if test="string-length(rightsURI) &gt; 0">
+                            <xsl:attribute name="rightsURI"><xsl:value-of select="rightsURI"/></xsl:attribute>
+                        </xsl:if>
+                        <xsl:if test="string-length(rightsIdentifier) &gt; 0">
+                            <xsl:attribute name="rightsIdentifier"><xsl:value-of select="rightsIdentifier"/></xsl:attribute>
+                        </xsl:if>
+                        <xsl:if test="string-length(schemeName) &gt; 0">
+                            <xsl:attribute name="rightsIdentifierScheme"><xsl:value-of select="schemeName"/></xsl:attribute>
+                        </xsl:if>
+                        <xsl:if test="string-length(schemeURI) &gt; 0">
+                            <xsl:attribute name="schemeURI"><xsl:value-of select="schemeURI"/></xsl:attribute>
+                        </xsl:if>
+                        <xsl:value-of select="text"/>
+                    </rights></rightsList>
+                </xsl:for-each>
 				<descriptions>
 					<xsl:for-each select="*[local-name()='Descriptions' and namespace-uri()='']/*[local-name()='Description' and namespace-uri()='']">
 						<xsl:variable name="var47_cur" select="."/>
@@ -643,7 +663,9 @@ http://www.altova.com/mapforce
 							<xsl:for-each select="*[local-name()='description' and namespace-uri()='']">
 								<xsl:variable name="var49_cur" select="."/>
 								<geoLocationPlace>
-									<xsl:value-of select="."/>
+									<xsl:call-template name="trim-zeros">
+										<xsl:with-param name="v" select="string(.)"/>
+									</xsl:call-template>
 								</geoLocationPlace>
 							</xsl:for-each>
 							<xsl:if test="not(*[local-name()='latitudeMax' and namespace-uri()=''])">
@@ -652,13 +674,17 @@ http://www.altova.com/mapforce
 										<xsl:for-each select="*[local-name()='longitudeMin' and namespace-uri()='']">
 											<xsl:variable name="var50_cur" select="."/>
 											<pointLongitude>
-												<xsl:value-of select="number(.)"/>
+												<xsl:call-template name="trim-zeros">
+    												<xsl:with-param name="v" select="string(.)"/>
+												</xsl:call-template>
 											</pointLongitude>
 										</xsl:for-each>
 										<xsl:for-each select="*[local-name()='latitudeMin' and namespace-uri()='']">
 											<xsl:variable name="var51_cur" select="."/>
 											<pointLatitude>
-												<xsl:value-of select="number(.)"/>
+												<xsl:call-template name="trim-zeros">
+												    <xsl:with-param name="v" select="string(.)"/>
+												</xsl:call-template>
 											</pointLatitude>
 										</xsl:for-each>
 									</xsl:if>
@@ -670,7 +696,9 @@ http://www.altova.com/mapforce
 										<xsl:for-each select="*[local-name()='longitudeMin' and namespace-uri()='']">
 											<xsl:variable name="var52_cur" select="."/>
 											<westBoundLongitude>
-												<xsl:value-of select="number(.)"/>
+												<xsl:call-template name="trim-zeros">
+												    <xsl:with-param name="v" select="string(.)"/>
+												</xsl:call-template>
 											</westBoundLongitude>
 										</xsl:for-each>
 									</xsl:if>
@@ -678,7 +706,9 @@ http://www.altova.com/mapforce
 										<xsl:for-each select="*[local-name()='longitudeMax' and namespace-uri()='']">
 											<xsl:variable name="var53_cur" select="."/>
 											<eastBoundLongitude>
-												<xsl:value-of select="number(.)"/>
+												<xsl:call-template name="trim-zeros">
+												    <xsl:with-param name="v" select="string(.)"/>
+												</xsl:call-template>
 											</eastBoundLongitude>
 										</xsl:for-each>
 									</xsl:if>
@@ -686,7 +716,9 @@ http://www.altova.com/mapforce
 										<xsl:for-each select="*[local-name()='latitudeMin' and namespace-uri()='']">
 											<xsl:variable name="var54_cur" select="."/>
 											<southBoundLatitude>
-												<xsl:value-of select="number(.)"/>
+												<xsl:call-template name="trim-zeros">
+												    <xsl:with-param name="v" select="string(.)"/>
+												</xsl:call-template>
 											</southBoundLatitude>
 										</xsl:for-each>
 									</xsl:if>
@@ -694,7 +726,9 @@ http://www.altova.com/mapforce
 										<xsl:for-each select="*[local-name()='latitudeMax' and namespace-uri()='']">
 											<xsl:variable name="var55_cur" select="."/>
 											<northBoundLatitude>
-												<xsl:value-of select="number(.)"/>
+												<xsl:call-template name="trim-zeros">
+												    <xsl:with-param name="v" select="string(.)"/>
+												</xsl:call-template>
 											</northBoundLatitude>
 										</xsl:for-each>
 									</xsl:if>

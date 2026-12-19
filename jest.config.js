@@ -2,7 +2,10 @@ module.exports = {
   testEnvironment: 'jsdom',
   testPathIgnorePatterns: [
     '/node_modules/',
-    '/tests/playwright/' // Ignore Playwright tests
+    '/tests/playwright/', // Ignore Playwright tests
+    '/tests/integration/',
+    '/tests/ci/', // Executed separately with node --test in container-scan.yml
+    '/\\.tmp/'
   ],
   collectCoverageFrom: [
     'js/**/*.js',

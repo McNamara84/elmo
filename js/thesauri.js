@@ -5,6 +5,9 @@ import {
     upgradeExistingTagsToFullKeywords,
     findNodeByPath
 } from './thesauriHelpers.js';
+import { THESAURUS_CONFIG } from './thesaurusConfig.js';
+
+export { THESAURUS_CONFIG };
 
 /**
  * Recursively searches a jsTree data array for a specific node ID.
@@ -32,75 +35,6 @@ export function filterTreeByRoot(nodes, rootId) {
     // jsTree expects an array of root nodes, so we wrap the result in an array
     return rootNode ? [rootNode] : nodes; 
 }
-export const THESAURUS_CONFIG = {
-    science_keywords: {
-        apiEndpoint: 'api/v2/vocabs/thesauri/gcmd-science-keywords',
-        inputName: 'gcmdScienceKeywords',
-        inputId: 'input-sciencekeyword',
-        modalId: 'modal-sciencekeyword',
-        jsTreeId: 'jstree-sciencekeyword',
-        searchInputId: 'input-sciencekeyword-thesaurussearch',
-        selectedListId: 'selected-keywords-sciencekeyword',
-        helpSectionId: 'help-scienceKeywords-keyword',
-        stateKey: 'input-sciencekeyword'
-    },
-    platforms: {
-        apiEndpoint: 'api/v2/vocabs/thesauri/gcmd-platforms',
-        inputName: 'platforms',
-        inputId: 'input-platforms',
-        modalId: 'modal-platforms',
-        jsTreeId: 'jstree-platforms',
-        searchInputId: 'input-platforms-thesaurussearch',
-        selectedListId: 'selected-keywords-platforms',
-        helpSectionId: 'help-gcmd-platforms-keyword',
-        stateKey: 'input-platforms'
-    },
-    instruments: {
-        apiEndpoint: 'api/v2/vocabs/thesauri/gcmd-instruments',
-        inputName: 'instruments',
-        inputId: 'input-instruments',
-        modalId: 'modal-instruments',
-        jsTreeId: 'jstree-instruments',
-        searchInputId: 'input-instruments-thesaurussearch',
-        selectedListId: 'selected-keywords-instruments',
-        helpSectionId: 'help-gcmd-instruments-keyword',
-        stateKey: 'input-instruments'
-    },
-    chronostratigraphy: {
-        apiEndpoint: 'api/v2/vocabs/thesauri/chronostrat-timescale',
-        inputName: 'chronostratKeywords',
-        inputId: 'input-chronostratigraphy',
-        modalId: 'modal-chronostratigraphy',
-        jsTreeId: 'jstree-chronostratigraphy',
-        searchInputId: 'input-chronostratigraphy-thesaurussearch',
-        selectedListId: 'selected-keywords-chronostratigraphy',
-        helpSectionId: 'help-chronostratigraphy-keyword',
-        stateKey: 'input-chronostratigraphy'
-    },
-    gemet: {
-        apiEndpoint: 'api/v2/vocabs/thesauri/gemet',
-        inputName: 'gemetKeywords',
-        inputId: 'input-gemet',
-        modalId: 'modal-gemet',
-        jsTreeId: 'jstree-gemet',
-        searchInputId: 'input-gemet-thesaurussearch',
-        selectedListId: 'selected-keywords-gemet',
-        helpSectionId: 'help-gemet-keyword',
-        stateKey: 'input-gemet'
-    },
-    satellitePlatforms: {
-        apiEndpoint: 'api/v2/vocabs/thesauri/gcmd-platforms',
-        rootNodeId: 'https://gcmd.earthdata.nasa.gov/kms/concept/b39a69b4-c3b9-4a94-b296-bbbbe5e4c847',
-        // Datasource controls are pre-rendered outside the generic thesauri generator, so this dynamic config keeps selectors.
-        modalId: '#modal-platforms-datasource',
-        jsTreeId: '#jstree-platforms-datasource',
-        searchInputId: '#input-platforms-thesaurussearch-ds',
-        selectedListId: 'selected-keywords-platforms-ds',
-        stateKey: 'satellitePlatforms',
-        dynamicOnly: true
-    }
-};
-
 export let currentActiveInput = null;
 
 const loadedConfigs = new Map();
@@ -333,7 +267,10 @@ function finalizeThesaurusTreeReady(config, state) {
     return synchronized;
 }
 
-function isThesaurusConsumerReady(config) {
+function isThesaurusConsumerReady(configKeyOrConfig) {
+    const config = resolveThesaurusConfig(configKeyOrConfig);
+    if (!config || !config.jsTreeId) return false;
+
     const state = ensureSharedState(config);
     const readiness = ensureThesaurusReadiness(config);
     const tree = $(config.jsTreeId).jstree(true);
@@ -410,9 +347,6 @@ export function waitForThesaurusVocabulary(configKeyOrConfig, timeoutMs) {
     });
 }
 
-if (typeof window !== 'undefined') {
-    window.waitForThesaurusVocabulary = waitForThesaurusVocabulary;
-}
 
 /**
  * Loads and processes keyword data, initializing jsTree.
@@ -897,6 +831,52 @@ export function cleanupTagifyForInput(inputElement, configKey) {
     }
 }
 
+/**
+ * Updates the total number of selected keywords in the thesauri group header.
+ */
+
+function updateThesaurusKeywordCount() {
+    const group = document.getElementById('thesaurusKeywordsGroup');
+    const summary = document.querySelector(
+        '[data-thesaurus-summary-count]'
+    );
+
+    if (!group || !summary) return;
+
+    const count = Array.from(group.querySelectorAll('input'))
+        .reduce(function (total, input) {
+            return total + (input._tagify?.value?.length || 0);
+        }, 0);
+
+    summary.textContent = `· ${count} ${count === 1 ? 'Keyword' : 'Keywords'}`;
+}
+
+/**
+ * Binds keyword count updates once per Tagify instance in the thesauri group.
+ *
+ * @param {HTMLInputElement} inputElement - Input enhanced with Tagify.
+ */
+
+function bindKeywordCount(inputElement) {
+    const tagify = inputElement._tagify;
+
+    if (
+        !tagify ||
+        tagify._keywordCountBound ||
+        !inputElement.closest('#thesaurusKeywordsGroup')
+    ) {
+        return;
+    }
+
+    tagify._keywordCountBound = true;
+
+    tagify.on('add', updateThesaurusKeywordCount);
+    tagify.on('remove', updateThesaurusKeywordCount);
+    tagify.on('change', updateThesaurusKeywordCount);
+
+    updateThesaurusKeywordCount();
+}
+
 // 3. The Function to hook up new inputs
 export function initTagifyForInput(inputElement, configKey) {
     const config = ensureConfigRegistered(configKey) || THESAURUS_CONFIG[configKey];
@@ -916,6 +896,7 @@ export function initTagifyForInput(inputElement, configKey) {
         inputElement._tagify = new Tagify(inputElement, {
             whitelist: state.whitelist,
             enforceWhitelist: state.whitelist.length > 0,
+            pasteAsTags: false,
             placeholder: translations?.keywords?.thesaurus?.label || 'Thesaurus keywords',
             dropdown: {
                 maxItems: 50,
@@ -923,7 +904,21 @@ export function initTagifyForInput(inputElement, configKey) {
                 closeOnSelect: true,
                 classname: 'thesaurus-tagify',
             },
-            editTags: false
+            editTags: false,
+            callbacks: {
+                paste: function (e) {
+                    const tagify = e.detail.tagify;
+                    const value = tagify.state.inputText || '';
+
+                    // Apply the configured dropdown minimum length to pasted text.
+                    if (value.length < tagify.settings.dropdown.enabled) {
+                        // Defer hiding until after Tagify's scheduled dropdown rendering.
+                        setTimeout(function () {
+                            tagify.dropdown.hide();
+                        }, 0);
+                    }
+                }
+            }
         });
 
         // Trigger whitelist fetch on first focus/input so users who type before
@@ -936,6 +931,7 @@ export function initTagifyForInput(inputElement, configKey) {
         }
     }
     state.tagifyInstances.add(inputElement._tagify);
+    bindKeywordCount(inputElement);
 
     if (!inputElement.dataset.tagifyValidationBound && inputElement._tagify) {
         inputElement.dataset.tagifyValidationBound = 'true';
@@ -1096,76 +1092,80 @@ $(document).ready(function () {
 
         $.getJSON('api/v2/vocabs/thesauri/availability')
             .done(function (availability) {
-                const availableThesauri = filterAvailableThesauri(availability);
+                filterAvailableThesauri(availability)
+                    .then(function (availableThesauri) {
+                        if (availableThesauri.length === 0) {
+                            markThesauriReady();
+                            return;
+                        }
 
-                if (availableThesauri.length === 0) {
-                    markThesauriReady();
-                    return;
-                }
+                        const thesaurusContainer = document.getElementById('thesaurusKeywordsGroup');
+                        const modalContainer = document.getElementById('thesaurusModalsContainer');
+                        if (!thesaurusContainer || !modalContainer) {
+                            markThesauriReady();
+                            return;
+                        }
+                        // main thesauri generation process
+                        availableThesauri.forEach(function (item) {
+                            const config = THESAURUS_CONFIG[item.key];
+                            if (!config) return;
 
-                const thesaurusContainer = document.getElementById('thesaurusKeywordsGroup');
-                const modalContainer = document.getElementById('thesaurusModalsContainer');
-                if (!thesaurusContainer || !modalContainer) {
-                    markThesauriReady();
-                    return;
-                }
+                            thesaurusContainer.innerHTML += generateThesaurusInputItem(item.key, config, item.displayName);
+                            modalContainer.innerHTML += generateModal(item.key, config, item.displayName);
 
-                availableThesauri.forEach(function (item) {
-                    const config = THESAURUS_CONFIG[item.key];
-                    if (!config) return;
+                            // Build keywordConfigurations entry for this thesaurus.
+                            // GGMs overrides (array → rootNodes, string → rootNodeId) take priority
+                            // over any static values in THESAURUS_CONFIG when the feature is active.
+                            const ggmsOverride = showGGMsProperties
+                                ? GGM_THESAURUS_ROOT_NODES[item.key]
+                                : undefined;
 
-                    thesaurusContainer.innerHTML += generateThesaurusInputItem(item.key, config, item.displayName);
-                    modalContainer.innerHTML += generateModal(item.key, config, item.displayName);
+                            const entry = {
+                                key: item.key,
+                                inputId: '#' + config.inputId,
+                                apiEndpoint: config.apiEndpoint,
+                                jsTreeId: '#' + config.jsTreeId,
+                                searchInputId: '#' + config.searchInputId,
+                                selectedKeywordsListId: config.selectedListId,
+                                modalId: '#' + config.modalId,
+                            };
 
-                    // Build keywordConfigurations entry for this thesaurus.
-                    // GGMs overrides (array → rootNodes, string → rootNodeId) take priority
-                    // over any static values in THESAURUS_CONFIG when the feature is active.
-                    const ggmsOverride = showGGMsProperties
-                        ? GGM_THESAURUS_ROOT_NODES[item.key]
-                        : undefined;
+                            if (Array.isArray(ggmsOverride)) {
+                                entry.rootNodes = ggmsOverride;
+                            } else if (typeof ggmsOverride === 'string') {
+                                entry.rootNodeId = ggmsOverride;
+                            } else {
+                                // No GGMs override — fall back to static config values.
+                                if (config.rootNodes) entry.rootNodes = config.rootNodes;
+                                if (config.rootNodeId) entry.rootNodeId = config.rootNodeId;
+                            }
 
-                    const entry = {
-                        key: item.key,
-                        inputId: '#' + config.inputId,
-                        apiEndpoint: config.apiEndpoint,
-                        jsTreeId: '#' + config.jsTreeId,
-                        searchInputId: '#' + config.searchInputId,
-                        selectedKeywordsListId: config.selectedListId,
-                        modalId: '#' + config.modalId,
-                    };
+                            keywordConfigurations.push(entry);
+                        });
 
-                    if (Array.isArray(ggmsOverride)) {
-                        entry.rootNodes = ggmsOverride;
-                    } else if (typeof ggmsOverride === 'string') {
-                        entry.rootNodeId = ggmsOverride;
-                    } else {
-                        // No GGMs override — fall back to static config values.
-                        if (config.rootNodes) entry.rootNodes = config.rootNodes;
-                        if (config.rootNodeId) entry.rootNodeId = config.rootNodeId;
-                    }
+                        if (typeof window.applyTranslations === 'function') {
+                            window.applyTranslations();
+                        }
 
-                    keywordConfigurations.push(entry);
-                });
+                        // Initialize Tagify for each configuration
+                        keywordConfigurations.forEach(function (kc) {
+                            if ($(kc.inputId).length) {
+                                initializeKeywordInputWithLazyLoading(kc);
+                            }
+                        });
 
-                if (typeof window.applyTranslations === 'function') {
-                    window.applyTranslations();
-                }
+                        setupLazyLoadingForModals();
+                        setupLazyLoadingForInputs();
 
-                // Initialize Tagify for each configuration
-                keywordConfigurations.forEach(function (kc) {
-                    if ($(kc.inputId).length) {
-                        initializeKeywordInputWithLazyLoading(kc);
-                    }
-                });
+                        const formGroup = document.getElementById('thesaurusKeywordsFormGroup');
+                        if (formGroup) formGroup.style.display = '';
 
-                setupLazyLoadingForModals();
-                setupLazyLoadingForInputs();
-
-                const formGroup = document.getElementById('thesaurusKeywordsFormGroup');
-                if (formGroup) formGroup.style.display = '';
-
-                markThesauriReady();
-                document.dispatchEvent(new CustomEvent('keywordsReady'));
+                        markThesauriReady();
+                    })
+                    .catch(function (error) {
+                        console.error('Failed to determine available thesauri:', error);
+                        markThesauriReady();
+                    });
             })
             .fail(function (jqxhr, textStatus, error) {
                 console.error('Failed to fetch thesauri availability:', textStatus, error);
@@ -1179,8 +1179,8 @@ $(document).ready(function () {
      * @param {Object} availability - Response from the availability endpoint.
      * @returns {Array<{key: string, displayName: string}>} Available thesauri.
      */
-    function filterAvailableThesauri(availability) {
-        const result = [];
+    async function filterAvailableThesauri(availability) {
+        let result = [];
         Object.keys(THESAURUS_CONFIG).forEach(function (key) {
             if (THESAURUS_CONFIG[key].dynamicOnly) return;
             if (hiddenThesauri.has(key)) return;
@@ -1192,7 +1192,25 @@ $(document).ready(function () {
                 });
             }
         });
-        return result;
+        // Drop a thesaurus whose vocabulary body reports an error, even when
+        // the availability list still marks it available. The probe is a small
+        // 200 response: a 503 here is logged by the browser and cannot be hidden.
+        const excludedKeys = new Set();
+        for (const item of result) {
+            const apiSuffix = THESAURUS_CONFIG[item.key].apiEndpoint;
+            if (!apiSuffix) continue;
+
+            try {
+                const response = await fetch(`./${apiSuffix}?probe=1`);
+                const data = await response.json().catch(function () { return null; });
+                if (!response.ok || (data && typeof data === 'object' && 'error' in data)) {
+                    excludedKeys.add(item.key);
+                }
+            } catch (error) {
+                excludedKeys.add(item.key);
+            }
+        }
+        return result.filter(item => !excludedKeys.has(item.key));
     }
 
     /**
@@ -1409,6 +1427,7 @@ $(document).ready(function () {
                 whitelist: state.whitelist,
                 enforceWhitelist: false,
                 delimiters: null,
+                pasteAsTags: false,
                 placeholder: translations?.keywords?.thesaurus?.label || 'Thesaurus keywords',
                 dropdown: {
                     maxItems: 50,
@@ -1416,12 +1435,27 @@ $(document).ready(function () {
                     closeOnSelect: true,
                     classname: "thesaurus-tagify",
                 },
-                editTags: false
+                editTags: false,
+                callbacks: {
+                    paste: function (e) {
+                        const tagify = e.detail.tagify;
+                        const value = tagify.state.inputText || '';
+
+                        // Apply the configured dropdown minimum length to pasted text.
+                        if (value.length < tagify.settings.dropdown.enabled) {
+                            // Defer hiding until after Tagify's scheduled dropdown rendering.
+                            setTimeout(function () {
+                                tagify.dropdown.hide();
+                            }, 0);
+                        }
+                    }
+                }
             });
             input._tagify = thesaurusKeywordstagify;
             input.tagify = thesaurusKeywordstagify;
             state.tagify = thesaurusKeywordstagify;
             state.tagifyInstances.add(thesaurusKeywordstagify);
+            bindKeywordCount(input);
 
             if (typeof window.applyTagifyAccessibilityAttributes === 'function') {
                 window.applyTagifyAccessibilityAttributes(thesaurusKeywordstagify, input, {
@@ -1504,3 +1538,8 @@ $(document).ready(function () {
 
     document.addEventListener('translationsLoaded', refreshThesaurusTagifyInstances);
 });
+
+// EXPORT for testing
+if (typeof window !== 'undefined') {
+    window.waitForThesaurusVocabulary = waitForThesaurusVocabulary;
+}

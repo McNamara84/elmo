@@ -1,27 +1,13 @@
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
+const { requireFresh } = require("./utils");
 
 function loadMappingModule(contextOverrides = {}) {
-  const resourceTypeUtilsCode = fs.readFileSync(
-    path.resolve(__dirname, "../../js/resourceTypeUtils.js"),
-    "utf8"
-  );
-  const code = fs.readFileSync(path.resolve(__dirname, "../../js/mappingXmlToInputFields.js"), "utf8");
-  const context = {
-    console,
-    document: global.document,
-    window: global.window,
-    XPathResult: global.XPathResult,
-    ...contextOverrides,
-  };
-  context.window.loadClearInputFields = context.window.loadClearInputFields
+  window.loadClearInputFields = window.loadClearInputFields
     || (() => Promise.resolve(() => {}));
-  vm.createContext(context);
-  vm.runInContext(resourceTypeUtilsCode, context);
-  context.window.resourceTypeUtils = context.resourceTypeUtils;
-  vm.runInContext(code, context);
-  return context;
+  if (contextOverrides.$) {
+    global.$ = contextOverrides.$;
+    window.$ = contextOverrides.$;
+  }
+  return requireFresh("../../js/mappingXmlToInputFields.js");
 }
 
 function createJQuery() {
@@ -110,11 +96,12 @@ describe("mappingXmlToInputFields helpers", () => {
     expect(select.value).toBe("Dataset");
   });
 
-  test("extractLicenseIdentifier resolves SPDX identifier", () => {
+  test("URI-only rights do not invent an identifier", () => {
     const ctx = loadMappingModule();
     const xml = `<rights rightsURI=\"https://spdx.org/licenses/CC0-1.0.html\">CC0 1.0</rights>`;
     const node = new DOMParser().parseFromString(xml, "application/xml").documentElement;
-    expect(ctx.extractLicenseIdentifier(node)).toBe("CC0-1");
+    expect(ctx.extractLicenseIdentifier(node)).toBe("");
+    expect(ctx.extractLicenseMetadata(node).uri).toBe("https://spdx.org/licenses/CC0-1.0.html");
   });
 
   test("mapTitleType maps known types to option values", () => {
@@ -137,10 +124,7 @@ describe("mappingXmlToInputFields helpers", () => {
 
   test("findLabNameById returns lab info from labData", () => {
     const ctx = loadMappingModule();
-    vm.runInContext(
-      `labData = [{identifier: 'MSL-001', name: 'Max Planck Institute for Astronomy', display_name: 'Max Planck Institute for Astronomy - Max Planck Society', affiliation_name: 'Max Planck Society', affiliation_ror: 'https://ror.org/05y42nb95', scientific_domain: 'Astronomy', country: 'Germany'}];`,
-      ctx
-    );
+    ctx.setLabData([{identifier: 'MSL-001', name: 'Max Planck Institute for Astronomy', display_name: 'Max Planck Institute for Astronomy - Max Planck Society', affiliation_name: 'Max Planck Society', affiliation_ror: 'https://ror.org/05y42nb95', scientific_domain: 'Astronomy', country: 'Germany'}]);
     const lab = ctx.findLabNameById("MSL-001");
 
     expect(lab).toEqual({ identifier: "MSL-001", name: "Max Planck Institute for Astronomy",
@@ -257,19 +241,10 @@ describe("mappingXmlToInputFields helpers", () => {
     }
   });
 
-  test("createLicenseMapping resolves API data and handles errors", async () => {
-    const getJSON = jest.fn(() => Promise.resolve([{ rightsIdentifier: "MIT", rights_id: 4 }]));
-    const ctx = loadMappingModule({ $: { getJSON } });
-    const result = await ctx.createLicenseMapping();
-    expect(getJSON).toHaveBeenCalled();
-    expect(result).toEqual({ MIT: "4" });
-
-    const failingGetJSON = jest.fn(() => Promise.reject(new Error("fail")));
-    const ctxFail = loadMappingModule({ $: { getJSON: failingGetJSON }, console: { ...console, error: jest.fn() } });
-    const fallback = await ctxFail.createLicenseMapping();
-    expect(failingGetJSON).toHaveBeenCalled();
-    expect(fallback["CC-BY-4.0"]).toBe("1");
-    expect(fallback["Apache-2.0"]).toBe("5");
+  test("license metadata preserves identifier versions and custom schema attributes", () => {
+    const ctx = loadMappingModule();
+    const node = new DOMParser().parseFromString('<rights rightsIdentifier="Custom-4.0" rightsURI="urn:example:terms" schemeURI="urn:example:scheme" rightsIdentifierScheme="Local">Original terms</rights>', 'application/xml').documentElement;
+    expect(ctx.extractLicenseMetadata(node)).toEqual({ identifier: 'Custom-4.0', name: 'Original terms', uri: 'urn:example:terms', scheme_uri: 'urn:example:scheme', scheme_name: 'Local' });
   });
 
   test("processFunders populates fields including award URI", () => {
@@ -362,8 +337,8 @@ describe("mappingXmlToInputFields helpers", () => {
     const $ = createJQuery();
     const ctx = loadMappingModule({ $ });
 
-    vm.runInContext(`labData = [{
-      identifier: 'LAB1', name: 'Lab1', display_name: 'Lab1 - Aff1', affiliation_name: 'Aff1', affiliation_ror: 'R1', scientific_domain: 'Test domain', country: 'Test country' }];`, ctx);
+    ctx.setLabData([{
+      identifier: 'LAB1', name: 'Lab1', display_name: 'Lab1 - Aff1', affiliation_name: 'Aff1', affiliation_ror: 'R1', scientific_domain: 'Test domain', country: 'Test country' }]);
 
     const row = $(document.getElementById("row"));
     ctx.setLabDataInRow(row, "LAB1");

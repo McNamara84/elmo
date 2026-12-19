@@ -17,6 +17,29 @@ require_once __DIR__ . '/../save/formgroups/save_resourceinformation_and_rights.
  */
 final class SaveSpatialTemporalCoverageTest extends DatabaseTestCase
 {
+
+    /**
+     * Removes trailing zeros from a decimal coordinate string.
+     */
+    private function normalizeCoord(?string $v): ?string
+    {
+        if ($v === null || strpos($v, '.') === false) {
+            return $v;
+        }
+        $v = rtrim(rtrim($v, '0'), '.');
+        return ($v === '' || $v === '-0') ? '0' : $v;
+    }
+
+    private function assertCoordSame(string $expected, ?string $actual, string $message = ''): void
+    {
+        $this->assertSame(
+            $this->normalizeCoord($expected),
+            $this->normalizeCoord($actual),
+            $message
+        );
+    }
+
+
     /**
      * Tests saving a complete STC record with all fields filled.
      *
@@ -66,10 +89,10 @@ final class SaveSpatialTemporalCoverageTest extends DatabaseTestCase
 
         // Assert all fields were saved correctly
         $this->assertNotNull($retrievedStc, 'STC entry should be saved in the database');
-        $this->assertEquals($postData["tscLatitudeMin"][0], $retrievedStc["latitudeMin"]);
-        $this->assertEquals($postData["tscLatitudeMax"][0], $retrievedStc["latitudeMax"]);
-        $this->assertEquals($postData["tscLongitudeMin"][0], $retrievedStc["longitudeMin"]);
-        $this->assertEquals($postData["tscLongitudeMax"][0], $retrievedStc["longitudeMax"]);
+        $this->assertCoordSame($postData["tscLatitudeMin"][0], $retrievedStc["latitudeMin"]);
+        $this->assertCoordSame($postData["tscLatitudeMax"][0], $retrievedStc["latitudeMax"]);
+        $this->assertCoordSame($postData["tscLongitudeMin"][0], $retrievedStc["longitudeMin"]);
+        $this->assertCoordSame($postData["tscLongitudeMax"][0], $retrievedStc["longitudeMax"]);
         $this->assertEquals($postData["tscDateStart"][0], $retrievedStc["dateStart"]);
         $this->assertEquals($postData["tscTimeStart"][0], $retrievedStc["timeStart"]);
         $this->assertEquals($postData["tscDateEnd"][0], $retrievedStc["dateEnd"]);
@@ -188,9 +211,9 @@ final class SaveSpatialTemporalCoverageTest extends DatabaseTestCase
         $retrievedStc = $stmt->get_result()->fetch_assoc();
 
         $this->assertNotNull($retrievedStc, 'STC entry should be saved');
-        $this->assertEquals($postData["tscLatitudeMin"][0], $retrievedStc["latitudeMin"]);
+        $this->assertCoordSame($postData["tscLatitudeMin"][0], $retrievedStc["latitudeMin"]);
         $this->assertNull($retrievedStc["latitudeMax"]);
-        $this->assertEquals($postData["tscLongitudeMin"][0], $retrievedStc["longitudeMin"]);
+        $this->assertCoordSame($postData["tscLongitudeMin"][0], $retrievedStc["longitudeMin"]);
         $this->assertNull($retrievedStc["longitudeMax"]);
     }
 
@@ -548,8 +571,8 @@ final class SaveSpatialTemporalCoverageTest extends DatabaseTestCase
         $retrievedStc = $stmt->get_result()->fetch_assoc();
 
         $this->assertNotNull($retrievedStc, 'STC entry should be saved even with empty dateEnd/description');
-        $this->assertEquals($postData["tscLatitudeMin"][0], $retrievedStc["latitudeMin"]);
-        $this->assertEquals($postData["tscLatitudeMax"][0], $retrievedStc["latitudeMax"]);
+        $this->assertCoordSame($postData["tscLatitudeMin"][0], $retrievedStc["latitudeMin"]);
+        $this->assertCoordSame($postData["tscLatitudeMax"][0], $retrievedStc["latitudeMax"]);
         $this->assertEquals($postData["tscDateStart"][0], $retrievedStc["dateStart"]);
         $this->assertNull($retrievedStc["dateEnd"], 'Empty string dateEnd should be saved as NULL');
         $this->assertNull($retrievedStc["description"], 'Empty string description should be saved as NULL');
@@ -742,7 +765,7 @@ final class SaveSpatialTemporalCoverageTest extends DatabaseTestCase
         $retrievedStc = $stmt->get_result()->fetch_assoc();
 
         $this->assertNotNull($retrievedStc, 'STC entry should be saved with absent optional keys');
-        $this->assertEquals("45.0", $retrievedStc["latitudeMin"]);
+        $this->assertCoordSame("45.0", $retrievedStc["latitudeMin"]);
         $this->assertNull($retrievedStc["latitudeMax"], 'Absent latitudeMax should be NULL');
         $this->assertNull($retrievedStc["longitudeMax"], 'Absent longitudeMax should be NULL');
         $this->assertNull($retrievedStc["description"], 'Absent description should be NULL');
@@ -936,5 +959,58 @@ final class SaveSpatialTemporalCoverageTest extends DatabaseTestCase
         $this->assertNull($retrievedStc["latitudeMax"]);
         $this->assertNull($retrievedStc["longitudeMin"]);
         $this->assertNull($retrievedStc["longitudeMax"]);
+    }
+
+        /**
+     * Regression test: coordinates must keep all entered decimals (FLOAT -> DECIMAL).
+     *
+     * @return void
+     */
+    public function testSaveKeepsFullCoordinatePrecision(): void
+    {
+        $resourceData = [
+            "doi" => "10.5880/GFZ.TEST.PRECISION." . uniqid(),
+            "year" => 2026,
+            "dateCreated" => "2026-12-15",
+            "resourcetype" => 1,
+            "language" => 1,
+            "Rights" => 1,
+            "title" => ["Test Coordinate Precision"],
+            "titleType" => [1]
+        ];
+        $resource_id = saveResourceInformationAndRights($this->connection, $resourceData);
+
+        $postData = [
+            "tscLatitudeMin"  => ["24.392944103543208"],
+            "tscLatitudeMax"  => ["29.654321"],
+            "tscLongitudeMin" => ["112.85155565118168"],
+            "tscLongitudeMax" => ["117.2878"],
+            "tscDescription"  => ["Precision test"],
+            "tscDateStart"    => ["2026-01-01"],
+            "tscTimeStart"    => [""],
+            "tscDateEnd"      => [""],
+            "tscTimeEnd"      => [""],
+            "tscTimezone"     => [""]
+        ];
+
+        $result = saveSpatialTemporalCoverage($this->connection, $postData, $resource_id);
+
+        $this->assertTrue($result, 'Function should save high-precision coordinates.');
+
+        $stmt = $this->connection->prepare(
+            "SELECT stc.* FROM Spatial_Temporal_Coverage stc
+             INNER JOIN Resource_has_Spatial_Temporal_Coverage rhstc
+                ON stc.spatial_temporal_coverage_id = rhstc.Spatial_Temporal_Coverage_spatial_temporal_coverage_id
+             WHERE rhstc.Resource_resource_id = ?"
+        );
+        $stmt->bind_param("i", $resource_id);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+
+        $this->assertNotNull($row, 'STC entry should be saved.');
+        $this->assertCoordSame("24.392944103543208", $row["latitudeMin"]);
+        $this->assertCoordSame("29.654321", $row["latitudeMax"]);
+        $this->assertCoordSame("112.85155565118168", $row["longitudeMin"]);
+        $this->assertCoordSame("117.2878", $row["longitudeMax"]);
     }
 }

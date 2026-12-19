@@ -5,22 +5,22 @@
  * the metadata editor form. Each section has its own mapping function to keep
  * the code maintainable and testable.
  *
+ * Loaded as an ES module. Thesaurus targets come from THESAURUS_CONFIG.
+ * applyDoiPrefill and buildPrefillPreview are also assigned to window because
+ * doiPrefillHandler.js is a classic script.
+ *
  * Depends on jQuery ($) and Tagify being available globally.
  */
+import { THESAURUS_CONFIG } from './thesaurusConfig.js';
+import {
+  classifyDoiSubject as classifyConfiguredSubject,
+  importThesaurusKeyword,
+  prepareThesauriForKeywords,
+  thesaurusTargets,
+} from './thesauriHelpers.js';
 
-/* ------------------------------------------------------------------ */
-/*  Helper: Tagify instance retrieval (mirrors mappingXmlToInputFields) */
-/* ------------------------------------------------------------------ */
-
-/**
- * Returns the Tagify instance attached to an element, if any.
- * @param {HTMLElement|jQuery} el
- * @returns {Tagify|null}
- */
-function getTagify(el) {
-  if (!el) return null;
-  if (el.jquery) el = el[0]; // unwrap jQuery
-  return el?._tagify ?? null;
+function classifyDoiSubject(subject) {
+  return classifyConfiguredSubject(subject, THESAURUS_CONFIG);
 }
 
 function getAuthorStackController() {
@@ -214,7 +214,6 @@ function decodeHtmlEntities(str) {
 /*  Vocabulary mapping helpers (fetched once, cached)                  */
 /* ------------------------------------------------------------------ */
 
-let _licenseMappingCache = null;
 let _languageMappingCache = null;
 let _titleTypeMappingCache = null;
 let _roleMappingCache = null;
@@ -223,18 +222,6 @@ let _relationMappingCache = null;
 /**
  * Loads vocabulary mapping tables from the API. Each loader caches its result.
  */
-async function getLicenseMapping() {
-  if (_licenseMappingCache) return _licenseMappingCache;
-  try {
-    const data = await $.getJSON('./api/v2/vocabs/licenses/all');
-    _licenseMappingCache = {};
-    data.forEach(l => { _licenseMappingCache[l.rightsIdentifier.toUpperCase()] = l.rights_id.toString(); });
-  } catch {
-    _licenseMappingCache = { 'CC-BY-4.0': '1', 'CC0-1.0': '2' };
-  }
-  return _licenseMappingCache;
-}
-
 async function getLanguageMapping() {
   if (_languageMappingCache) return _languageMappingCache;
   try {
@@ -558,58 +545,64 @@ function prefillGeoLocations(geoLocations) {
 
 /**
  * Maps subjects to free keywords and thesaurus keyword tagify fields.
+ * Waits for thesauri inputs and each referenced vocabulary before importing.
+ * @param {Array<Object|string>} subjects
+ * @returns {Promise<void>}
  */
-function prefillKeywords(subjects) {
+async function prefillKeywords(subjects) {
   if (!Array.isArray(subjects) || subjects.length === 0) return;
 
-  const tagifyFree = getTagify(document.querySelector('#input-freekeyword'));
+  const tagifyFree = document.getElementById('input-freekeyword')?._tagify ?? null;
   if (!tagifyFree) return;
 
-  const tagifyGCMD = getTagify(document.querySelector('#input-sciencekeyword'));
-  const tagifyPlatforms = getTagify(document.querySelector('#input-platforms'));
-  const tagifyInstruments = getTagify(document.querySelector('#input-instruments'));
-  const tagifyChronostrat = getTagify(document.querySelector('#input-chronostratigraphy'));
-  const tagifyGemet = getTagify(document.querySelector('#input-gemet'));
-  const tagifyMsl = getTagify(document.querySelector('#input-mslkeyword'));
+  if (window.thesauriReady && typeof window.thesauriReady.then === 'function') {
+    await window.thesauriReady;
+  }
 
-  subjects.forEach(s => {
-    const rawKeyword = (typeof s === 'string') ? s : (s.subject || '');
+  const prepared = [];
+  subjects.forEach(subject => {
+    const rawKeyword = (typeof subject === 'string') ? subject : (subject.subject || '');
     if (!rawKeyword) return;
 
     // Decode HTML entities (DataCite may deliver e.g. "&gt;" instead of ">")
     const keyword = decodeHtmlEntities(rawKeyword);
+    prepared.push({
+      group: classifyDoiSubject(subject),
+      keyword,
+      schemeURI: subject?.schemeURI || subject?.schemeUri || '',
+      valueURI: subject?.valueURI || subject?.valueUri || '',
+    });
+  });
 
-    const schemeURI = s.schemeURI || '';
-    const subjectScheme = s.subjectScheme || '';
-    const valueURI = s.valueURI || '';
+  await prepareThesauriForKeywords(prepared, THESAURUS_CONFIG);
+  const targets = thesaurusTargets(THESAURUS_CONFIG);
 
-    const tagData = { value: keyword, scheme: subjectScheme, schemeURI, id: valueURI };
+  prepared.forEach(entry => {
+    if (entry.group === 'free') {
+      tagifyFree.addTags([{ value: entry.keyword }]);
+      return;
+    }
+    const target = targets[entry.group];
+    if (!target) {
+      console.warn('Thesaurus keyword could not be imported into Tagify:', {
+        thesaurus: entry.group,
+        keyword: entry.keyword,
+        valueURI: entry.valueURI,
+      });
+      return;
+    }
+    importThesaurusKeyword(entry.group, target, {
+      value: entry.keyword,
+      id: entry.valueURI,
+      schemeURI: entry.schemeURI,
+    });
+  });
 
-    if (schemeURI === 'https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/sciencekeywords' ||
-      subjectScheme === 'NASA/GCMD Earth Science Keywords') {
-      (tagifyGCMD || tagifyFree).addTags([tagData]);
-    } else if (schemeURI === 'https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/platforms' ||
-      subjectScheme === 'NASA/GCMD Platforms') {
-      (tagifyPlatforms || tagifyFree).addTags([tagData]);
-    } else if (schemeURI === 'https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/instruments' ||
-      subjectScheme === 'NASA/GCMD Instruments') {
-      (tagifyInstruments || tagifyFree).addTags([tagData]);
-    } else if (
-      schemeURI === 'http://resource.geosciml.org/vocabulary/timescale/gts2020' ||
-      subjectScheme === 'International Chronostratigraphic Chart' ||
-      subjectScheme === 'Chronostratigraphic Chart'
-    ) {
-      (tagifyChronostrat || tagifyFree).addTags([tagData]);
-    } else if (
-      schemeURI === 'http://www.eionet.europa.eu/gemet/gemetThesaurus' ||
-      schemeURI === 'http://www.eionet.europa.eu/gemet/concept/' ||
-      (subjectScheme && subjectScheme.includes('GEMET'))
-    ) {
-      (tagifyGemet || tagifyFree).addTags([tagData]);
-    } else if (schemeURI.startsWith('https://epos-msl.uu.nl/voc/')) {
-      (tagifyMsl || tagifyFree).addTags([tagData]);
-    } else {
-      tagifyFree.addTags([tagData]);
+  Object.values(targets).concat(tagifyFree).filter(Boolean).forEach(tagify => {
+    if (typeof tagify.update === 'function') {
+      tagify.update();
+    } else if (typeof tagify._updateHiddenField === 'function') {
+      tagify._updateHiddenField();
     }
   });
 }
@@ -697,26 +690,14 @@ function prefillFunding(fundingReferences) {
  * Maps rightsList to the license dropdown.
  */
 async function prefillRights(rightsList) {
-  if (!Array.isArray(rightsList) || rightsList.length === 0) return;
-
-  const mapping = await getLicenseMapping();
-
-  for (const rights of rightsList) {
-    let identifier = rights.rightsIdentifier || '';
-
-    // Try extracting from URI as fallback
-    if (!identifier && rights.rightsUri) {
-      const match = rights.rightsUri.match(/licenses\/([^/.]+)/);
-      if (match) identifier = match[1];
-    }
-
-    // Compare case-insensitively (ELMO stores CC-BY-4.0, DataCite returns cc-by-4.0)
-    const key = identifier.toUpperCase();
-    if (key && mapping[key]) {
-      $('#input-rights-license').val(mapping[key]);
-      return; // Use first matching license
-    }
-  }
+  const rights = Array.isArray(rightsList) ? rightsList[0] : null;
+  await window.elmo?.licenses?.setMetadata(rights ? {
+    identifier: rights.rightsIdentifier || null,
+    name: rights.rights || '',
+    uri: rights.rightsUri || rights.rightsURI || null,
+    scheme_uri: rights.schemeUri || rights.schemeURI || null,
+    scheme_name: rights.rightsIdentifierScheme || null,
+  } : null);
 }
 
 /* ================================================================== */
@@ -753,7 +734,6 @@ async function applyDoiPrefill(attributes) {
   prefillDescriptions(attributes.descriptions);
   prefillDates(attributes.dates);
   prefillGeoLocations(attributes.geoLocations);
-  prefillKeywords(attributes.subjects);
   prefillRelatedWorks(attributes.relatedIdentifiers);
   prefillFunding(attributes.fundingReferences);
 
@@ -761,6 +741,7 @@ async function applyDoiPrefill(attributes) {
   await prefillLanguage(attributes);
   await prefillTitles(attributes.titles);
   await prefillRights(attributes.rightsList);
+  await prefillKeywords(attributes.subjects);
 }
 
 /* ================================================================== */
@@ -827,10 +808,15 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-// Export for testing (CommonJS)
+// doiPrefillHandler.js is a classic script and reads these as globals.
+if (typeof window !== 'undefined') {
+  window.applyDoiPrefill = applyDoiPrefill;
+  window.buildPrefillPreview = buildPrefillPreview;
+}
+
+// Export for testing (CommonJS, after Babel rewrites the import above)
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    getTagify,
     decodeHtmlEntities,
     normalizeRole,
     normalizeRelationType,
@@ -845,6 +831,7 @@ if (typeof module !== 'undefined' && module.exports) {
     prefillDescriptions,
     prefillDates,
     prefillGeoLocations,
+    classifyDoiSubject,
     prefillKeywords,
     prefillRelatedWorks,
     prefillFunding,
@@ -854,7 +841,6 @@ if (typeof module !== 'undefined' && module.exports) {
     escapeHtml,
     // Expose cache resetters for testing
     _resetCaches: function () {
-      _licenseMappingCache = null;
       _languageMappingCache = null;
       _titleTypeMappingCache = null;
       _roleMappingCache = null;
