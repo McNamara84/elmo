@@ -242,8 +242,26 @@ async function awaitRelatedWorksReady() {
 }
 
 /**
+ * DOI keys already shown in the resource DOI fields.
+ * A header DOI that matches either field is the resource's own DOI, not a related work.
+ * @returns {Set<string>}
+ */
+function formDoiKeys() {
+    const keys = new Set();
+    ['#input-resourceinformation-source-doi', '#input-resourceinformation-doi'].forEach((selector) => {
+        const value = String($(selector).val() || '').trim();
+        const key = relatedWorkIdentifierKey(value, 'DOI');
+        if (key.startsWith('doi:')) {
+            keys.add(key);
+        }
+    });
+    return keys;
+}
+
+/**
  * Adds citation DOIs and URLs that are not already listed.
  * New rows keep the relation blank so the provider can choose it.
+ * A DOI already entered in the source DOI or submission DOI field is skipped.
  * @param {string} sourceText
  * @returns {Promise<void>}
  */
@@ -271,9 +289,10 @@ async function appendExtractedRelatedWorks(sourceText) {
             .filter(Boolean)
     );
 
+    const ownDois = formDoiKeys();
     extracted.forEach((entry) => {
         const key = relatedWorkIdentifierKey(entry.identifier, entry.identifierType);
-        if (!key || seen.has(key)) {
+        if (!key || seen.has(key) || (entry.identifierType === 'DOI' && ownDois.has(key))) {
             return;
         }
         seen.add(key);
@@ -401,6 +420,7 @@ function initGfcUploadHandlers() {
  * radius                     → #input-radius
  * earth_gravity_constant     → #input-earth-gravity-constant
  * citation DOIs and URLs     → Related Works, without a relation
+ *                              (DOIs already in the source or submission DOI field are skipped)
  *
  * Not mapped here: product_type, format, norm,
  * begin_of_head / end_of_head (section markers only).

@@ -326,6 +326,42 @@ describe('ggmsProperties.js', () => {
       }, { focus: false });
     });
 
+    test('skips a header DOI that matches the source or submission DOI field', async () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<input id="input-resourceinformation-source-doi" value="doi: 10.5880/ICGEM.2024.002">'
+          + '<input id="input-resourceinformation-doi" value="10.1016/j.jag.2015.03.001">'
+      );
+      const addRelatedWork = jest.fn();
+      window.relatedWorksReady = Promise.resolve({ available: true });
+      window.elmo.dropdownsReady = Promise.resolve();
+      window.relatedWorkStack = { collectPayload: () => [], addRelatedWork };
+
+      await window.populateParsedFields(
+        { modelname: 'EHFM_Earth_7200' },
+        [
+          'https://doi.org/10.5880/icgem.2024.002',
+          'DOI:10.1016/j.jag.2015.03.001',
+          '10.1007/s10712-016-9382-2',
+          'http://example.org/models/ehfm',
+        ].join('\n')
+      );
+
+      expect(addRelatedWork).toHaveBeenCalledTimes(2);
+      expect(addRelatedWork).toHaveBeenNthCalledWith(1, {
+        identifier: '10.1007/s10712-016-9382-2',
+        identifierType: 'DOI',
+        relation: '',
+        relationId: '',
+      }, { focus: false });
+      expect(addRelatedWork).toHaveBeenNthCalledWith(2, {
+        identifier: 'http://example.org/models/ehfm',
+        identifierType: 'URL',
+        relation: '',
+        relationId: '',
+      }, { focus: false });
+    });
+
     test('waits until related works and their dropdowns are ready', async () => {
       let releaseRelatedWorks;
       let releaseDropdowns;
