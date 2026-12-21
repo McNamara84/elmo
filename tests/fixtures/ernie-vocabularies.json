@@ -1,0 +1,232 @@
+{
+  "/api/v1/doc": {
+    "title": "ELMO test vocabularies",
+    "version": "1"
+  },
+  "/api/v1/description-types/elmo": [
+    {
+      "id": 1,
+      "name": "Abstract",
+      "slug": "Abstract"
+    },
+    {
+      "id": 2,
+      "name": "Methods",
+      "slug": "Methods"
+    },
+    {
+      "id": 3,
+      "name": "Series Information",
+      "slug": "SeriesInformation"
+    },
+    {
+      "id": 4,
+      "name": "Table of Contents",
+      "slug": "TableOfContents"
+    },
+    {
+      "id": 5,
+      "name": "Technical Info",
+      "slug": "TechnicalInfo"
+    },
+    {
+      "id": 6,
+      "name": "Other",
+      "slug": "Other"
+    }
+  ],
+  "/api/v1/vocabularies/msl-laboratories": {
+    "total": 3,
+    "data": [
+      {
+        "display_name": "Wave Lab",
+        "scientific_domain": "Geophysics",
+        "identifier": "lab-3",
+        "affiliation_name": "Test University",
+        "affiliation_ror": "https://ror.org/04z8jg394"
+      },
+      {
+        "display_name": "Mineral Lab",
+        "scientific_domain": "Geochemistry",
+        "identifier": "lab-2",
+        "affiliation_name": "Test Institute",
+        "affiliation_ror": "https://ror.org/03v4gjf40"
+      },
+      {
+        "display_name": "Gravity Lab",
+        "scientific_domain": "Geophysics",
+        "identifier": "lab-1",
+        "affiliation_name": "Test University",
+        "affiliation_ror": "https://ror.org/04z8jg394"
+      }
+    ]
+  },
+  "/api/v1/vocabularies/thesauri-availability": {
+    "science_keywords": {
+      "available": true,
+      "displayName": "GCMD Science Keywords"
+    },
+    "platforms": {
+      "available": true,
+      "displayName": "GCMD Platforms"
+    },
+    "instruments": {
+      "available": true,
+      "displayName": "GCMD Instruments"
+    },
+    "chronostratigraphy": {
+      "available": false,
+      "displayName": "ICS Chronostratigraphy"
+    },
+    "gemet": {
+      "available": false,
+      "displayName": "GEMET Thesaurus"
+    }
+  },
+  "/api/v1/vocabularies/gcmd-science-keywords": {
+    "data": [
+      {
+        "id": "science-root",
+        "text": "Science Keywords",
+        "children": [
+          {
+            "id": "earth-science",
+            "text": "EARTH SCIENCE",
+            "children": [
+              {
+                "id": "solid-earth",
+                "text": "SOLID EARTH",
+                "children": [
+                  {
+                    "id": "https://gcmd.earthdata.nasa.gov/kms/concept/5498572c-aaed-4c08-8aad-8b297057e9c9",
+                    "text": "GEODETICS",
+                    "scheme": "NASA/GCMD Earth Science Keywords",
+                    "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/sciencekeywords",
+                    "language": "en",
+                    "children": [
+                      {
+                        "id": "techniques",
+                        "text": "TECHNIQUES",
+                        "children": [
+                          {
+                            "id": "https://gcmd.earthdata.nasa.gov/kms/concept/22f57987-7a8d-46d8-9b3d-37761755f8b2",
+                            "text": "SLR (SATELLITE LASER RANGING)",
+                            "scheme": "NASA/GCMD Earth Science Keywords",
+                            "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/sciencekeywords",
+                            "language": "en"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "/api/v1/vocabularies/gcmd-platforms": {
+    "data": [
+      {
+        "id": "platforms-root",
+        "text": "Platforms",
+        "children": [
+          {
+            "id": "https://gcmd.earthdata.nasa.gov/kms/concept/b39a69b4-c3b9-4a94-b296-bbbbe5e4c847",
+            "text": "Space-based Platforms",
+            "scheme": "NASA/GCMD Earth Platforms Keywords",
+            "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/platforms",
+            "language": "en",
+            "children": [
+              {
+                "id": "https://gcmd.earthdata.nasa.gov/kms/concept/3466eed1-2fbb-49bf-ab0b-dc08731d502b",
+                "text": "Earth Observation Satellites",
+                "scheme": "NASA/GCMD Earth Platforms Keywords",
+                "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/platforms",
+                "language": "en",
+                "children": [
+                  {
+                    "id": "https://gcmd.earthdata.nasa.gov/kms/concept/2e7aa2e6-9d25-4c6e-aef3-6e86d3773bac",
+                    "text": "GRACE",
+                    "scheme": "NASA/GCMD Earth Platforms Keywords",
+                    "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/platforms",
+                    "language": "en"
+                  },
+                  {
+                    "id": "https://gcmd.earthdata.nasa.gov/kms/concept/f75e34e2-ebe7-4a6c-8bf6-da596a36b632",
+                    "text": "GRACE-FO",
+                    "scheme": "NASA/GCMD Earth Platforms Keywords",
+                    "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/platforms",
+                    "language": "en"
+                  },
+                  {
+                    "id": "earth-explorers",
+                    "text": "Earth Explorers",
+                    "children": [
+                      {
+                        "id": "https://gcmd.earthdata.nasa.gov/kms/concept/b4fc57c3-7f36-40dc-8067-8b1f4dff4e3d",
+                        "text": "GOCE",
+                        "scheme": "NASA/GCMD Earth Platforms Keywords",
+                        "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/platforms",
+                        "language": "en"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "lageos",
+                    "text": "Laser Geodetic Satellite (LAGEOS)",
+                    "children": [
+                      {
+                        "id": "https://gcmd.earthdata.nasa.gov/kms/concept/8124c4a5-fb77-455c-9ecd-3cf325fc12a9",
+                        "text": "LAGEOS-1",
+                        "scheme": "NASA/GCMD Earth Platforms Keywords",
+                        "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/platforms",
+                        "language": "en"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "navigation",
+                "text": "Navigation Satellites",
+                "children": [
+                  {
+                    "id": "https://gcmd.earthdata.nasa.gov/kms/concept/41de58a7-f1e3-453f-9094-80cb8e839b36",
+                    "text": "NAVSTAR",
+                    "scheme": "NASA/GCMD Earth Platforms Keywords",
+                    "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/platforms",
+                    "language": "en"
+                  },
+                  {
+                    "id": "https://gcmd.earthdata.nasa.gov/kms/concept/b4013d60-ac0d-478f-b18f-0098caef0f78",
+                    "text": "Navigation with Indian Constellation (NavIC)",
+                    "scheme": "NASA/GCMD Earth Platforms Keywords",
+                    "schemeURI": "https://gcmd.earthdata.nasa.gov/kms/concepts/concept_scheme/platforms",
+                    "language": "en"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "/api/v1/vocabularies/gcmd-instruments": {
+    "data": [
+      {
+        "id": "instruments-root",
+        "text": "Instruments",
+        "children": [
+          {
+            "id": "gravimeters",
+            "text": "Gravimeters"
+          }
+        ]
+      }
+    ]
+  }
+}
