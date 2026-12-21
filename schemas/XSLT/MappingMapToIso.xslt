@@ -31,6 +31,23 @@ http://www.altova.com/mapforce
 			</xsl:otherwise>
 		</xsl:choose>
 	</xsl:template>
+	<!-- Removes trailing zeros after the decimal point (DECIMAL padding); keeps all significant digits. -->
+	<xsl:template name="trim-zeros">
+	    <xsl:param name="v"/>
+    	<xsl:choose>
+	        <xsl:when test="contains($v,'.') and substring($v, string-length($v)) = '0'">
+    	        <xsl:call-template name="trim-zeros">
+	                <xsl:with-param name="v" select="substring($v, 1, string-length($v) - 1)"/>
+    	        </xsl:call-template>
+        	</xsl:when>
+	        <xsl:when test="substring($v, string-length($v)) = '.'">
+    	        <xsl:value-of select="substring($v, 1, string-length($v) - 1)"/>
+        	</xsl:when>
+	        <xsl:otherwise>
+    	        <xsl:value-of select="$v"/>
+        	</xsl:otherwise>
+	    </xsl:choose>
+	</xsl:template>
 	<xsl:template match="/">
 		<xsl:variable name="var1_initial" select="."/>
 		<MD_Metadata xmlns="http://www.isotc211.org/2005/gmd" xmlns:gco="http://www.isotc211.org/2005/gco" xmlns:gsr="http://www.isotc211.org/2005/gsr" xmlns:gss="http://www.isotc211.org/2005/gss" xmlns:gts="http://www.isotc211.org/2005/gts" xmlns:gml="http://www.opengis.net/gml" xmlns:xlink="http://www.w3.org/1999/xlink">
@@ -1148,7 +1165,9 @@ http://www.altova.com/mapforce
 												<xsl:for-each select="*[local-name()='longitudeMin' and namespace-uri()='']">
 													<xsl:variable name="var50_cur" select="."/>
 													<gco:Decimal>
-														<xsl:value-of select="number(.)"/>
+														<xsl:call-template name="trim-zeros">
+														    <xsl:with-param name="v" select="string(.)"/>
+														</xsl:call-template>
 													</gco:Decimal>
 												</xsl:for-each>
 											</westBoundLongitude>
@@ -1158,7 +1177,9 @@ http://www.altova.com/mapforce
 														<xsl:for-each select="*[local-name()='longitudeMax' and namespace-uri()='']">
 															<xsl:variable name="var51_cur" select="."/>
 															<gco:Decimal>
-																<xsl:value-of select="number(.)"/>
+																<xsl:call-template name="trim-zeros">
+																    <xsl:with-param name="v" select="string(.)"/>
+																</xsl:call-template>
 															</gco:Decimal>
 														</xsl:for-each>
 													</xsl:when>
@@ -1166,7 +1187,9 @@ http://www.altova.com/mapforce
 														<xsl:for-each select="*[local-name()='longitudeMin' and namespace-uri()='']">
 															<xsl:variable name="var52_cur" select="."/>
 															<gco:Decimal>
-																<xsl:value-of select="number(.)"/>
+																<xsl:call-template name="trim-zeros">
+																    <xsl:with-param name="v" select="string(.)"/>
+																</xsl:call-template>
 															</gco:Decimal>
 														</xsl:for-each>
 													</xsl:otherwise>
@@ -1176,7 +1199,9 @@ http://www.altova.com/mapforce
 												<xsl:for-each select="*[local-name()='latitudeMin' and namespace-uri()='']">
 													<xsl:variable name="var53_cur" select="."/>
 													<gco:Decimal>
-														<xsl:value-of select="number(.)"/>
+														<xsl:call-template name="trim-zeros">
+														    <xsl:with-param name="v" select="string(.)"/>
+														</xsl:call-template>
 													</gco:Decimal>
 												</xsl:for-each>
 											</southBoundLatitude>
@@ -1186,7 +1211,9 @@ http://www.altova.com/mapforce
 														<xsl:for-each select="*[local-name()='latitudeMax' and namespace-uri()='']">
 															<xsl:variable name="var54_cur" select="."/>
 															<gco:Decimal>
-																<xsl:value-of select="number(.)"/>
+																<xsl:call-template name="trim-zeros">
+																    <xsl:with-param name="v" select="string(.)"/>
+																</xsl:call-template>
 															</gco:Decimal>
 														</xsl:for-each>
 													</xsl:when>
@@ -1194,7 +1221,9 @@ http://www.altova.com/mapforce
 														<xsl:for-each select="*[local-name()='latitudeMin' and namespace-uri()='']">
 															<xsl:variable name="var55_cur" select="."/>
 															<gco:Decimal>
-																<xsl:value-of select="number(.)"/>
+																<xsl:call-template name="trim-zeros">
+																    <xsl:with-param name="v" select="string(.)"/>
+																</xsl:call-template>
 															</gco:Decimal>
 														</xsl:for-each>
 													</xsl:otherwise>

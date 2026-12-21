@@ -1,5 +1,5 @@
 {
-  "currentVersion": "2.2.1",
+  "currentVersion": "2.2.2",
   "releases": [
     {
       "version": "2.3.0dev",
@@ -59,7 +59,7 @@
     },
     {
       "version": "2.2.2",
-      "date": "2026-XX-XX",
+      "date": "2026-12-17",
       "sections": [
         {
           "title": "Bug fixes:",
