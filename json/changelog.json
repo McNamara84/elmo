@@ -2,8 +2,8 @@
   "currentVersion": "2.2.2",
   "releases": [
     {
-      "version": "2.2.2",
-      "date": "2026-12-17",
+      "version": "2.3.0",
+      "date": "2026-XX-XX",
       "sections": [
         {
           "title": "Bug fixes:",
@@ -12,7 +12,7 @@
               "parts": [
                 {
                   "type": "text",
-                  "value": "Correct the upload of thesaurus keywords into dedicated vocabularies"
+                  "value": "Description text imported from a DOI or XML keeps decoded characters and real line breaks. Saved XML keeps those line breaks and leaves a literal backslash-n unchanged."
                 }
               ],
               "editions": [
@@ -20,33 +20,12 @@
               ],
               "references": [
                 {
-                  "type": "pull",
-                  "number": 1328
+                  "type": "issue",
+                  "number": 1353
                 },
                 {
-                  "type": "issue",
-                  "number": 1324
-                }
-              ]
-            },
-            {
-              "parts": [
-                {
-                  "type": "text",
-                  "value": "Represent the GEMET thesaurus on the page according to ERNIE visibility settings"
-                }
-              ],
-              "editions": [
-                "all"
-              ],
-              "references": [
-                {
                   "type": "pull",
-                  "number": 1328
-                },
-                {
-                  "type": "issue",
-                  "number": 1322
+                  "number": 1350
                 }
               ]
             },
@@ -108,6 +87,59 @@
                 {
                   "type": "issue",
                   "number": 1293
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.2.2",
+      "date": "2026-12-17",
+      "sections": [
+        {
+          "title": "Bug fixes:",
+          "entries": [
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "Correct the upload of thesaurus keywords into dedicated vocabularies"
+                }
+              ],
+              "editions": [
+                "all"
+              ],
+              "references": [
+                {
+                  "type": "pull",
+                  "number": 1328
+                },
+                {
+                  "type": "issue",
+                  "number": 1324
+                }
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "Represent the GEMET thesaurus on the page according to ERNIE visibility settings"
+                }
+              ],
+              "editions": [
+                "all"
+              ],
+              "references": [
+                {
+                  "type": "pull",
+                  "number": 1328
+                },
+                {
+                  "type": "issue",
+                  "number": 1322
                 }
               ]
             }
@@ -1423,7 +1455,7 @@
               "parts": [
                 {
                   "type": "text",
-                  "value": "Importing free keywords from CSV files via the \u201cAdd CSV\u201d button"
+                  "value": "Importing free keywords from CSV files via the “Add CSV” button"
                 }
               ]
             }
