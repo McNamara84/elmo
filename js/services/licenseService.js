@@ -18,17 +18,42 @@
     scheme_uri: row.scheme_uri ?? row.schemeURI ?? null,
     scheme_name: row.scheme_name ?? row.schemeName ?? null,
   });
-  const identity = row => JSON.stringify([
-    spdx(row.scheme_uri) ? 'SPDX' : row.scheme_uri,
-    spdx(row.scheme_uri) ? row.identifier?.toLowerCase() : row.identifier,
-  ]);
+  const optionLabel = row => (row.name || '') + (row.identifier ? ' (' + row.identifier + ')' : '');
+
+  /** SPDX identifiers compare case-insensitively; custom identifiers keep case. */
+  function identifiersMatch(saved, candidate) {
+    if (!saved.identifier || !candidate.identifier) return false;
+    if (spdx(saved.scheme_uri) || spdx(candidate.scheme_uri)) {
+      return saved.identifier.toLowerCase() === candidate.identifier.toLowerCase();
+    }
+    return saved.identifier === candidate.identifier;
+  }
+
+  /** Imported name is fully contained in one dropdown option, both lowercased. */
+  function nameContainedInOption(saved, candidate) {
+    const name = String(saved.name || '').trim().toLowerCase();
+    return Boolean(name) && optionLabel(candidate).toLowerCase().includes(name);
+  }
 
   /** @param {object} saved Portable license metadata. @param {object} candidate API metadata. */
   function matches(saved, candidate) {
-    if (saved.identifier) {
-      return identity(saved) === identity(candidate) && (!saved.uri || saved.uri === candidate.uri);
-    }
-    return Boolean(saved.uri && saved.uri === candidate.uri);
+    return identifiersMatch(saved, candidate) || nameContainedInOption(saved, candidate);
+  }
+
+  /**
+   * Prefer a unique SPDX/custom identifier match, then a unique name containment match.
+   * @param {object|null} saved Portable license metadata.
+   * @param {object[]} rows Allowed license rows.
+   * @returns {object|null}
+   */
+  function resolveMatch(saved, rows) {
+    if (!saved || !Array.isArray(rows) || rows.length === 0) return null;
+    const candidates = rows.map(row => ({ row, meta: metadata(row) }));
+    const byIdentifier = candidates.filter(item => identifiersMatch(saved, item.meta));
+    if (byIdentifier.length === 1) return byIdentifier[0].row;
+    if (byIdentifier.length > 1) return null;
+    const byName = candidates.filter(item => nameContainedInOption(saved, item.meta));
+    return byName.length === 1 ? byName[0].row : null;
   }
 
   class LicenseSelection {
@@ -97,7 +122,7 @@
       if (row) this.selection = metadata(row);
     }
 
-    /** Preserve imported metadata, even when it is absent from current grants. */
+    /** Preserve imported metadata for drafts, even when it is absent from current grants. */
     setMetadata(value) {
       this.allowDefault = false;
       this.selection = value ? metadata(value) : null;
@@ -121,20 +146,17 @@
     render() {
       const select = this.select;
       if (!select) { this.syncPayload(); return; }
-      const candidates = this.selection ? this.rows.filter(row => matches(this.selection, metadata(row))) : [];
-      const chosen = candidates.length === 1 ? candidates[0] : null;
-      const retained = this.selection && !chosen;
+      const chosen = this.selection ? resolveMatch(this.selection, this.rows) : null;
+      // Unmatched imports stay in the payload for save, but the list itself does not grow.
+      const unmatched = Boolean(this.selection && !chosen);
       select.replaceChildren(new Option(this.text(this.state === 'available' ? 'choose' : this.state), ''));
       for (const row of this.rows) {
         const label = chosen === row && this.selection.name ? this.selection.name : row.text;
-        select.add(new Option(label + (row.rightsIdentifier ? ' (' + row.rightsIdentifier + ')' : ''), String(row.rights_id)));
+        select.add(new Option(optionLabel({ name: label, identifier: row.rightsIdentifier }), String(row.rights_id)));
       }
-      if (retained) {
-        select.add(new Option(this.selection.name || this.selection.identifier || this.selection.uri, '__retained__'));
-      }
-      select.value = chosen ? String(chosen.rights_id) : (retained ? '__retained__' : '');
+      select.value = chosen ? String(chosen.rights_id) : '';
       select.disabled = ['loading', 'chooseType'].includes(this.state);
-      const problem = this.state === 'loading' ? 'loading' : (retained ? 'retained' : (this.state === 'available' ? null : this.state));
+      const problem = this.state === 'loading' ? 'loading' : (unmatched && this.state === 'available' ? 'retained' : (this.state === 'available' ? null : this.state));
       select.setCustomValidity(problem ? this.text(problem) : '');
       const status = document.getElementById('license-availability');
       if (status) status.textContent = problem ? this.text(problem) : '';
@@ -159,5 +181,5 @@
   root.elmo = root.elmo || {};
   root.elmo.licenses = new LicenseSelection();
   document.addEventListener('translationsLoaded', () => root.elmo.licenses.render());
-  if (typeof module !== 'undefined' && module.exports) module.exports = { LicenseSelection, matches, metadata };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { LicenseSelection, matches, metadata, resolveMatch };
 })(typeof window !== 'undefined' ? window : globalThis);

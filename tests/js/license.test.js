@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 const $ = require('jquery');
 global.$ = global.jQuery = $;
-const { LicenseSelection, matches } = require('../../js/services/licenseService.js');
+const { LicenseSelection, matches, resolveMatch } = require('../../js/services/licenseService.js');
 
 const cc = { rights_id: 81, text: 'CC BY', rightsIdentifier: 'CC-BY-4.0', rightsURI: 'https://creativecommons.org/licenses/by/4.0/', schemeURI: 'https://spdx.org/licenses/' };
 const mit = { rights_id: 17, text: 'MIT', rightsIdentifier: 'MIT', rightsURI: 'https://opensource.org/license/mit/', schemeURI: 'https://spdx.org/licenses/' };
@@ -43,16 +43,18 @@ test('requires explicit selection without an allowed default and ignores legacy 
   expect(select().validity.valid).toBe(true);
 });
 
-test('preserves valid choices and visibly retains a revoked choice without replacement', async () => {
+test('preserves valid choices and falls back to Choose a license when a choice is revoked', async () => {
   await service.load('3');
   $(select()).val('17').trigger('change');
   await service.load('3');
   expect(select().value).toBe('17');
   fetch.mockResolvedValue(response([cc]));
   await service.load('4');
-  expect(select().value).toBe('__retained__');
+  expect(select().value).toBe('');
+  expect([...select().options].map(o => o.value)).toEqual(['', '81']);
   expect(payload().identifier).toBe('MIT');
   expect(select().validity.valid).toBe(false);
+  expect(service.canSubmit()).toBe(false);
   expect(document.getElementById('license-availability').textContent).toContain('not currently allowed');
 });
 
@@ -80,18 +82,48 @@ test('ignores an earlier response after a rapid resource type change', async () 
   expect(payload()).toBeNull();
 });
 
-test('retains imported custom rights and full identifier versions in portable payload', async () => {
+test('unmatched imported rights stay in the payload while Choose a license is selected', async () => {
   document.getElementById('input-resourceinformation-resourcetype').value = '3';
   const imported = { identifier: 'custom-4.0', name: 'Original rights', uri: null, scheme_uri: 'urn:example:licenses', scheme_name: 'Example' };
   await service.setMetadata(imported);
   expect(payload()).toEqual(imported);
-  expect(select().value).toBe('__retained__');
+  expect(select().value).toBe('');
+  expect([...select().options].map(o => o.text)).not.toContain('Original rights');
+  expect(select().validity.valid).toBe(false);
+  expect(service.canSubmit()).toBe(false);
+  $(select()).val('81').trigger('change');
+  expect(payload().identifier).toBe('CC-BY-4.0');
+  expect(select().validity.valid).toBe(true);
+  expect(service.canSubmit()).toBe(true);
 });
 
 test('schema identity controls matching and custom identifiers retain case', () => {
-  expect(matches({ identifier: 'MIT', scheme_uri: null }, { identifier: 'MIT', scheme_uri: 'https://spdx.org/licenses/' })).toBe(false);
+  expect(matches({ identifier: 'MIT', scheme_uri: null }, { identifier: 'MIT', scheme_uri: 'https://spdx.org/licenses/' })).toBe(true);
   expect(matches({ identifier: 'Custom', scheme_uri: null }, { identifier: 'custom', scheme_uri: null })).toBe(false);
   expect(matches({ identifier: 'cc-by-4.0', scheme_uri: 'https://spdx.org/licenses' }, { identifier: 'CC-BY-4.0', scheme_uri: 'https://spdx.org/licenses/' })).toBe(true);
+});
+
+test('matches SPDX id first, then a unique lowercased name contained in an option', () => {
+  const allowed = [
+    { identifier: 'MIT', name: 'MIT License', uri: mit.rightsURI, scheme_uri: mit.schemeURI },
+    { identifier: 'CC-BY-4.0', name: 'Creative Commons Attribution 4.0 International', uri: cc.rightsURI, scheme_uri: cc.schemeURI },
+  ];
+  expect(resolveMatch({
+    identifier: 'cc-by-4.0', name: 'Unrelated imported text', uri: 'https://creativecommons.org/licenses/by/4.0/legalcode',
+    scheme_uri: 'https://spdx.org/licenses/',
+  }, allowed).identifier).toBe('CC-BY-4.0');
+  expect(resolveMatch({
+    identifier: 'CC-BY-4.0', name: 'MIT License', uri: null, scheme_uri: 'https://spdx.org/licenses/',
+  }, allowed).identifier).toBe('CC-BY-4.0');
+  expect(resolveMatch({
+    identifier: null, name: 'creative commons attribution 4.0 international', uri: null, scheme_uri: null,
+  }, allowed).identifier).toBe('CC-BY-4.0');
+  expect(resolveMatch({
+    identifier: null, name: 'Creative Commons', uri: null, scheme_uri: null,
+  }, [
+    allowed[1],
+    { identifier: 'CC0-1.0', name: 'Creative Commons Zero v1.0 Universal', uri: null, scheme_uri: 'https://spdx.org/licenses/' },
+  ])).toBeNull();
 });
 
 test('an imported empty license stays empty even when CC BY is allowed', async () => {
@@ -121,4 +153,33 @@ test('matching imported rights preserve their original text until deliberately c
   expect(payload().name).toBe('Original attribution text');
   $(select()).val('17').trigger('change');
   expect(payload().name).toBe('MIT');
+});
+
+test('DOI-style lowercase SPDX ids and legalcode URIs select the allowed CC BY row', async () => {
+  document.getElementById('input-resourceinformation-resourcetype').value = '3';
+  await service.setMetadata({
+    identifier: 'cc-by-4.0',
+    name: 'Creative Commons Attribution 4.0 International',
+    uri: 'https://creativecommons.org/licenses/by/4.0/legalcode',
+    scheme_uri: 'https://spdx.org/licenses/',
+  });
+  expect(select().value).toBe('81');
+  expect(select().validity.valid).toBe(true);
+  expect(document.getElementById('license-availability').textContent).toBe('');
+});
+
+test('a contained imported name selects the list option when no identifier is present', async () => {
+  fetch.mockResolvedValue(response([
+    mit,
+    { ...cc, text: 'Creative Commons Attribution 4.0 International' },
+  ]));
+  document.getElementById('input-resourceinformation-resourcetype').value = '3';
+  await service.setMetadata({
+    identifier: null,
+    name: 'Creative Commons Attribution 4.0 International',
+    uri: null,
+    scheme_uri: null,
+  });
+  expect(select().value).toBe('81');
+  expect(select().validity.valid).toBe(true);
 });
