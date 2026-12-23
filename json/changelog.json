@@ -2,7 +2,7 @@
   "currentVersion": "2.2.2",
   "releases": [
     {
-      "version": "2.3.0",
+      "version": "2.3.0dev",
       "date": "2026-XX-XX",
       "sections": [
         {
@@ -12,7 +12,7 @@
               "parts": [
                 {
                   "type": "text",
-                  "value": "Description text imported from a DOI or XML keeps decoded characters and real line breaks. Saved XML keeps those line breaks and leaves a literal backslash-n unchanged."
+                  "value": "Description text imported from a DOI or XML decodes special characters and real line breaks. Saved XML keeps those line breaks, while leaving real occurences of \"\\n\" unchanged."
                 }
               ],
               "editions": [
