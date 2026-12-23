@@ -498,6 +498,58 @@ describe('doiPrefill.js', () => {
       expect($('#input-description-Methods').val()).toBe('Used method X.');
     });
 
+    test('fills the shared Other field', () => {
+      document.body.innerHTML = `
+        <textarea id="input-abstract"></textarea>
+        <div id="collapse-abstract" class="collapse"></div>
+        <textarea id="input-description-Other"></textarea>
+        <div id="collapse-description-Other" class="collapse"></div>
+      `;
+
+      mod.prefillDescriptions([{ descriptionType: 'Other', description: 'Shared other text.' }]);
+
+      expect($('#input-description-Other').val()).toBe('Shared other text.');
+      expect($('#collapse-description-Other').hasClass('show')).toBe(true);
+    });
+
+    test('decodes DOI br text before splitting the abstract into lines', () => {
+      mod.prefillDescriptions([
+        {
+          descriptionType: 'Abstract',
+          description: 'A&lt;br&gt;B and ?x=1&region=DE&copy=2',
+        },
+      ]);
+
+      expect($('#input-abstract').val()).toBe('A\nB and ?x=1&region=DE&copy=2');
+    });
+
+    test('normalizeDescriptionText leaves incomplete references unchanged and turns decoded br text into lines', () => {
+      const { normalizeDescriptionText } = require('../../js/descriptionText.js');
+      expect(normalizeDescriptionText('?x=1&region=DE&copy=2')).toBe('?x=1&region=DE&copy=2');
+      expect(normalizeDescriptionText('&copy;')).toBe('©');
+      expect(normalizeDescriptionText('&#169;')).toBe('©');
+      expect(normalizeDescriptionText('&lt')).toBe('&lt');
+      expect(normalizeDescriptionText('A&lt;br&gt;B')).toBe('A\nB');
+      expect(normalizeDescriptionText('A<br>B')).toBe('A\nB');
+    });
+    test('converts HTML br tags and CRLF line endings to LF and decodes entities', () => {
+      mod.prefillDescriptions([
+        {
+          descriptionType: 'Abstract',
+          description: 'First paragraph.<br><br>Second line.<br/>Third.<BR />Fourth.<br>\nFifth.\r\n - gaps &gt; 40s (m&lt;20) n&le;200 &#8805;0',
+        },
+        {
+          descriptionType: 'Methods',
+          description: 'Step 1.<br><br>Step 2.',
+        },
+      ]);
+
+      expect($('#input-abstract').val()).toBe(
+        'First paragraph.\n\nSecond line.\nThird.\nFourth.\nFifth.\n - gaps > 40s (m<20) n≤200 ≥0'
+      );
+      expect($('#input-description-Methods').val()).toBe('Step 1.\n\nStep 2.');
+    });
+
     test('handles empty array', () => {
       mod.prefillDescriptions([]);
       expect($('#input-abstract').val()).toBe('');
@@ -1142,6 +1194,26 @@ describe('doiPrefill.js', () => {
       await applying;
 
       expect(window.relatedWorkStack.setRelatedWorks).toHaveBeenCalledTimes(1);
+    });
+
+    test('ELMOGEM DOI prefill preserves GGMs fields', async () => {
+      window.ELMO_FEATURES = { showGGMsProperties: true };
+
+      await mod.applyDoiPrefill({
+        doi: '10.5880/icgem.example',
+        titles: [],
+        creators: [],
+        contributors: [],
+        descriptions: [],
+        dates: [],
+        geoLocations: [],
+        subjects: [],
+        relatedIdentifiers: [],
+        fundingReferences: [],
+        rightsList: [],
+      });
+
+      expect(window.__clearInputFieldsSpy).toHaveBeenCalledWith({ preserveGgms: true });
     });
   });
 });

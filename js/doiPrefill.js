@@ -12,6 +12,7 @@
  * Depends on jQuery ($) and Tagify being available globally.
  */
 import { THESAURUS_CONFIG } from './thesaurusConfig.js';
+import { normalizeDescriptionText } from './descriptionText.js';
 import {
   classifyDoiSubject as classifyConfiguredSubject,
   importThesaurusKeyword,
@@ -284,7 +285,6 @@ function normalizeRelationType(relationType) {
   return (relationType || '').replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
-// Shared by XML upload and DOI prefill in the browser and in Jest.
 var resourceTypeUtils = typeof module !== 'undefined' && module.exports
   ? require('./resourceTypeUtils')
   : window.resourceTypeUtils;
@@ -460,7 +460,7 @@ function prefillDescriptions(descriptions) {
 
   descriptions.forEach(d => {
     const type = d.descriptionType || '';
-    const content = (d.description || '').trim();
+    const content = normalizeDescriptionText(d.description);
 
     if (staticMapping[type]) {
       $(`#${staticMapping[type]}`).val(content);
@@ -723,7 +723,8 @@ async function prefillRights(rightsList) {
  */
 async function applyDoiPrefill(attributes) {
   const clearInputFields = await window.loadClearInputFields();
-  clearInputFields();
+  const preserveGgms = !!(window.ELMO_FEATURES && window.ELMO_FEATURES.showGGMsProperties);
+  clearInputFields(preserveGgms ? { preserveGgms: true } : undefined);
   // Clearing resets both DOI fields. Keep the import source visible while the
   // submission DOI stays empty for a new dataset.
   $('#input-resourceinformation-source-doi').val(attributes.doi || '');

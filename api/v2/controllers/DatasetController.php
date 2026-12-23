@@ -1038,9 +1038,10 @@ class DatasetController
         foreach ($descriptions as $description) {
             // Only include descriptions with valid DataCite types
             if (in_array($description['type'], $validDescriptionTypes)) {
+                $descriptionText = str_replace(["\r\n", "\r"], "\n", (string) $description['description']);
                 $descriptionXml = $descriptionsXml->addChild('Description');
                 $descriptionXml->addChild('type', htmlspecialchars($description['type']));
-                $descriptionXml->addChild('description', htmlspecialchars($description['description']));
+                $descriptionXml->addChild('description', htmlspecialchars($descriptionText));
             }
         }
 
@@ -1192,13 +1193,13 @@ class DatasetController
         $outputFile = $this->generate_xml_path($id);
         // It saves the in-memory XML to a file on the disk.
         if (!@$dom->save($outputFile)) {
-            throw new Exception("Konnte XML-Datei nicht speichern: " . error_get_last()['message']);
+            throw new Exception("Couldn't save the XML file: " . error_get_last()['message']);
         }
 
-        // DB-Verbindung schließen
+        // Close the DB connection
         $stmt->close();
-        // Return the XML as a string (additionally to saving it)
-        return $xml->asXML();
+        // Return the XML as a string (in addition to saving it)
+        return $xml->asXML() ?: '';
     }
 
     /**

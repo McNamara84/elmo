@@ -6,6 +6,54 @@
       "date": "2026-XX-XX",
       "sections": [
         {
+          "title": "Bug fixes:",
+          "entries": [
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "Description text imported from a DOI or XML decodes special characters and real line breaks. Saved XML keeps those line breaks, while leaving real occurences of \"\\n\" unchanged."
+                }
+              ],
+              "editions": [
+                "all"
+              ],
+              "references": [
+                {
+                  "type": "issue",
+                  "number": 1353
+                },
+                {
+                  "type": "pull",
+                  "number": 1350
+                }
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM writes the temporal resolution unit as Day."
+                }
+              ],
+              "editions": [
+                "gem"
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM fills the Other description when metadata is imported from a DOI or DataCite XML."
+                }
+              ],
+              "editions": [
+                "gem"
+              ]
+            }
+          ]
+        },
+        {
           "title": "Features:",
           "entries": [
             {
@@ -50,6 +98,51 @@
                 {
                   "type": "issue",
                   "number": 1348
+                }
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM fills model metadata from a model file with any name, including files with no extension."
+                }
+              ],
+              "editions": [
+                "gem"
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM reads the model name and citation DOIs and URLs from a model file header into the form. Existing related works are kept, and new ones are added without a relation. A DOI already entered as the source DOI or the submission DOI is not added again."
+                }
+              ],
+              "editions": [
+                "gem"
+              ],
+              "references": [
+                {
+                  "type": "issue",
+                  "number": 1336
+                }
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM numbers data source entries continuously in list order, outlines each entry more clearly, and keeps the remove button vertically centered on Satellite and Reference Model entries."
+                }
+              ],
+              "editions": [
+                "gem"
+              ],
+              "references": [
+                {
+                  "type": "issue",
+                  "number": 1293
                 }
               ]
             }
@@ -1418,7 +1511,7 @@
               "parts": [
                 {
                   "type": "text",
-                  "value": "Importing free keywords from CSV files via the \u201cAdd CSV\u201d button"
+                  "value": "Importing free keywords from CSV files via the “Add CSV” button"
                 }
               ]
             }

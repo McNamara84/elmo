@@ -44,7 +44,7 @@ async function mount(page: Page, baseURL: string | undefined, edition = 'generic
     'header.php', 'footer.html', 'modals.html', 'formgroups/resource-information.html',
     'formgroups/authors.html', 'formgroups/contributors.html', 'formgroups/relatedwork.html',
     'formgroups/thesaurus-keywords.html',
-    gem ? 'formgroups/GGMsDescriptions.html' : 'formgroups/descriptions.html',
+    gem ? 'formgroups/ggms-descriptions.html' : 'formgroups/descriptions.html',
     ...(msl ? ['formgroups/originatingLaboratory.html'] : []),
     ...(gem ? ['formgroups/ggms-definition.html', 'formgroups/ggms-properties.html', 'formgroups/ggms-data-sources.html'] : []),
   ];

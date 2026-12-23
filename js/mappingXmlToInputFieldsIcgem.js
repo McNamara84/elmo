@@ -2,9 +2,11 @@
  * ICGEM XML mapping module.
  * Parses ICGEM metadata XML documents and populates ELMOGEM form fields.
  *
+ * Loaded as an ES module so it can import descriptionText.js.
  * Exposed as window.icgemModule for use by upload.js and mappingXmlToInputFields.js.
  * @requires jQuery
  */
+import { extractDescriptionText } from './descriptionText.js';
 
 const ICGEM_NAMESPACE_URI = 'http://icgem.gfz.de/schema';
 
@@ -160,7 +162,7 @@ function parseIcgemXml(xmlDoc) {
     const n = descSnap.snapshotItem(i);
     descriptions.push({
       section: (n.getAttribute('section') || '').toLowerCase(),
-      content: n.textContent.trim()
+      content: extractDescriptionText(n)
     });
   }
 
@@ -766,7 +768,7 @@ function populateIcgemDescriptions(data) {
     'input data': 'input-input-data',
     'processing procedures': 'input-processing-procedures',
     'specific features of resulting gravity field': 'input-specific-features',
-    'other': 'input-other'
+    'other': 'input-description-Other'
   };
 
   const sectionToCollapse = {
@@ -775,7 +777,7 @@ function populateIcgemDescriptions(data) {
     'input data': 'collapse-input-data',
     'processing procedures': 'collapse-processing-procedures',
     'specific features of resulting gravity field': 'collapse-specific-features',
-    'other': 'collapse-other'
+    'other': 'collapse-description-Other'
   };
 
   for (const { section, content } of descriptions) {

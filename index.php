@@ -86,7 +86,7 @@ include $baseDir . 'formgroups/honeypot.html';
 include $baseDir . 'formgroups/authors.html';
 if ($showGGMsProperties) {
     include $baseDir . 'formgroups/ggms-definition.html';
-    include $baseDir . "formgroups/GGMsModelTypes.html";
+    include $baseDir . "formgroups/ggms-model-types.html";
     include $baseDir . 'formgroups/ggms-properties.html';
     include $baseDir . 'formgroups/ggms-data-sources.html';
 }
@@ -95,7 +95,7 @@ if ($showMslMode) {
     include $baseDir . 'formgroups/originatingLaboratory.html';
 }
 if ($showGGMsProperties) {
-    include $baseDir . 'formgroups/GGMsDescriptions.html';
+    include $baseDir . 'formgroups/ggms-descriptions.html';
 } else {
     include $baseDir . 'formgroups/descriptions.html';
 }

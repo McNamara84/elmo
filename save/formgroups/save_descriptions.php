@@ -26,7 +26,9 @@ function saveDescriptions($connection, $postData, $resource_id)
     }
 
     // ELMOGEM-specific handling (if enabled)
-    $abstract_text = isset($postData['descriptionAbstract']) ? trim($postData['descriptionAbstract']) : '';
+    $abstract_text = isset($postData['descriptionAbstract'])
+        ? normalizeDescriptionLineEndings((string) $postData['descriptionAbstract'])
+        : '';
     
     if ($showGGMsProperties) {
         // ELMOGEM-specific description types
@@ -42,9 +44,11 @@ function saveDescriptions($connection, $postData, $resource_id)
         // Save ELMOGEM-specific descriptions and collect them for appending to abstract
         foreach ($elmogem_description_types as $type => $postKey) {
             if (isset($postData[$postKey]) && !empty($postData[$postKey])) {
-                $text = trim($postData[$postKey]);
-                insertDescription($connection, $type, $text, $resource_id);
-                $elmogem_texts[] = $text;
+                $text = normalizeDescriptionLineEndings((string) $postData[$postKey]);
+                if ($text !== '') {
+                    insertDescription($connection, $type, $text, $resource_id);
+                    $elmogem_texts[] = $text;
+                }
             }
         }
 
@@ -58,8 +62,11 @@ function saveDescriptions($connection, $postData, $resource_id)
 
         // "Other" is part of the ICGEM description enumeration but is not appended
         // to the Abstract, so it is stored on its own after the combined Abstract.
-        if (isset($postData['descriptionOther']) && trim($postData['descriptionOther']) !== '') {
-            insertDescription($connection, 'Other', trim($postData['descriptionOther']), $resource_id);
+        if (isset($postData['descriptionOther'])) {
+            $other_text = normalizeDescriptionLineEndings((string) $postData['descriptionOther']);
+            if ($other_text !== '') {
+                insertDescription($connection, 'Other', $other_text, $resource_id);
+            }
         }
     } else {
         // Non-ELMOGEM mode: save abstract and dynamic description types
@@ -74,7 +81,7 @@ function saveDescriptions($connection, $postData, $resource_id)
             // Whitelist of valid DataCite description type slugs (excluding Abstract)
             $validSlugs = ['Methods', 'TechnicalInfo', 'SeriesInformation', 'TableOfContents', 'Other'];
             foreach ($postData['description'] as $slug => $text) {
-                $text = trim($text);
+                $text = normalizeDescriptionLineEndings((string) $text);
                 if (!empty($text) && in_array($slug, $validSlugs, true)) {
                     insertDescription($connection, $slug, $text, $resource_id);
                 }
@@ -92,14 +99,28 @@ function saveDescriptions($connection, $postData, $resource_id)
                 // Only save if not already saved via new format
                 $alreadySaved = isset($postData['description'][$type]) && !empty(trim($postData['description'][$type]));
                 if (!$alreadySaved) {
-                    $text = trim($postData[$postKey]);
-                    insertDescription($connection, $type, $text, $resource_id);
+                    $text = normalizeDescriptionLineEndings((string) $postData[$postKey]);
+                    if ($text !== '') {
+                        insertDescription($connection, $type, $text, $resource_id);
+                    }
                 }
             }
         }
     }
 
     return true;
+}
+
+/**
+ * Normalizes line endings in description text to LF-only and trims surrounding whitespace.
+ * Prevents CRLF sequences submitted by HTML textareas from being serialized as `&#13;` in XML.
+ *
+ * @param string $text Raw description text from POST data.
+ * @return string Trimmed text with LF line endings.
+ */
+function normalizeDescriptionLineEndings(string $text): string
+{
+    return trim(str_replace(["\r\n", "\r"], "\n", $text));
 }
 
 /**

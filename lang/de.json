@@ -443,12 +443,12 @@
         "gfcUpload": {
             "uploadButton": "Metadatenfelder aus Modelldatei ausfüllen",
             "modalTitle": "Modelldatei hochladen",
-            "dropZone": "GFC-Datei hierher ziehen und ablegen",
+            "dropZone": "Datei hierher ziehen und ablegen",
             "selectFile": "oder klicken, um eine Datei auszuwählen",
             "pasteHeaderLabel": "Oder Kopfzeilentext einfügen:",
-            "pasteHeaderPlaceholder": "GFC-Kopfzeilen hier einfügen…",
+            "pasteHeaderPlaceholder": "Kopfzeilen hier einfügen…",
             "fillMetadata": "Metadatenfelder aus Modelldatei ausfüllen",
-            "errorNoInput": "Bitte laden Sie eine .gfc-Datei hoch oder fügen Sie den Kopfzeilentext in das Freitextfeld ein."
+            "errorNoInput": "Bitte laden Sie eine Datei hoch oder fügen Sie den Kopfzeilentext in das Freitextfeld ein."
         },
         "icgemWrongApp": {
             "title": "ICGEM-Metadatendatei erkannt",

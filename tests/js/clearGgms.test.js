@@ -27,7 +27,7 @@ describe('clear.js – GGMs / ICGEM specific behaviour', () => {
     let clearModule;
 
     const GGMS_DOM = `
-        <!-- ── GGMs Descriptions (GGMsDescriptions.html) ── -->
+        <!-- ── GGMs Descriptions (ggms-descriptions.html) ── -->
         <div id="accordion-description">
             <textarea class="textarea-description" id="input-abstract"
                 name="descriptionAbstract">Abstract text</textarea>
@@ -39,7 +39,7 @@ describe('clear.js – GGMs / ICGEM specific behaviour', () => {
                 name="descriptionProcessingProcedures">Processing text</textarea>
             <textarea class="textarea-description" id="input-specific-features"
                 name="descriptionSpecificFeaturesOfResultingGravityField">Features text</textarea>
-            <textarea class="textarea-description" id="input-other"
+            <textarea class="textarea-description" id="input-description-Other"
                 name="descriptionOther">Other text</textarea>
         </div>
 
@@ -68,7 +68,7 @@ describe('clear.js – GGMs / ICGEM specific behaviour', () => {
             </div>
         </div>
 
-        <!-- ── Model-specific card (GGMsModelTypes.html) ── -->
+        <!-- ── Model-specific card (ggms-model-types.html) ── -->
         <!-- Starts visible (as if user picked a model type before) -->
         <div id="model-specific-card">
             <i class="bi bi-question-circle-fill" data-help-section-id="help-static"></i>
@@ -303,7 +303,7 @@ describe('clear.js – GGMs / ICGEM specific behaviour', () => {
             ['#input-input-data',                   'Input data text'],
             ['#input-processing-procedures',        'Processing text'],
             ['#input-specific-features',            'Features text'],
-            ['#input-other',                        'Other text'],
+            ['#input-description-Other',            'Other text'],
         ])('%s is emptied', (selector, initialValue) => {
             expect($(selector).val()).toBe(initialValue);
             clearModule.clearInputFields();
@@ -560,6 +560,24 @@ describe('clear.js – GGMs / ICGEM specific behaviour', () => {
             // Now trigger to confirm stub works
             $('#checkbox-separate-density').trigger('change');
             expect($('#separate-density-container').css('display')).toBe('none');
+        });
+    });
+
+    describe('preserveGgms – classic GFZ XML and DOI prefill leave gravity fields', () => {
+        test('keeps GGMs values and still clears the DataCite abstract', () => {
+            $('#input-model-name').val('EIGEN-6C4');
+            $('#input-degree').val('2190');
+            $('#input-general-model-description').val('Keep this model text');
+            $('#input-abstract').val('Old abstract');
+            $('textarea[name="datasource_description[]"]').val('GRACE');
+
+            clearModule.clearInputFields({ preserveGgms: true });
+
+            expect($('#input-model-name').val()).toBe('EIGEN-6C4');
+            expect($('#input-degree').val()).toBe('2190');
+            expect($('#input-general-model-description').val()).toBe('Keep this model text');
+            expect($('textarea[name="datasource_description[]"]').val()).toBe('GRACE');
+            expect($('#input-abstract').val()).toBe('');
         });
     });
 });

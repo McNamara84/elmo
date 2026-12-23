@@ -1,26 +1,37 @@
+import fs from 'fs';
+import path from 'path';
 import {
-    GFC_EXTENSION_ERROR,
-    validateGfcFileExtension,
     parseGfcFiles,
     extractSections,
     parseRecords,
+    extractRelatedWorkIdentifiers,
+    relatedWorkIdentifierKey,
     Parser,
 } from '../../js/fileUpload.js';
 
-describe('fileUpload.js GFC extension validation', () => {
-    test('validateGfcFileExtension accepts .gfc files', () => {
-        const file = { name: 'model.gfc' };
-        expect(() => validateGfcFileExtension(file)).not.toThrow();
+const HEADER = [
+    'begin_of_head',
+    'modelname Plain',
+    'max_degree 7',
+    'errors no',
+    'end_of_head',
+].join('\n');
+
+describe('fileUpload.js accepts any file name', () => {
+    test('parseGfcFiles reads a file with no extension', async () => {
+        const file = new File([HEADER], 'PlainModel', { type: 'application/octet-stream' });
+        const { header } = await parseGfcFiles(file);
+
+        expect(header.modelname.trim()).toBe('Plain');
+        expect(header.max_degree.trim()).toBe('7');
     });
 
-    test('validateGfcFileExtension rejects non-.gfc files', () => {
-        const file = { name: 'model.txt' };
-        expect(() => validateGfcFileExtension(file)).toThrow(GFC_EXTENSION_ERROR);
-    });
+    test('parseGfcFiles reads a file with a non-gfc extension', async () => {
+        const file = new File([HEADER], 'model.txt', { type: 'text/plain' });
+        const { header } = await parseGfcFiles(file);
 
-    test('parseGfcFiles rejects non-.gfc files before reading', async () => {
-        const file = { name: 'model.csv', size: 0 };
-        await expect(parseGfcFiles(file)).rejects.toThrow(GFC_EXTENSION_ERROR);
+        expect(header.modelname.trim()).toBe('Plain');
+        expect(header.max_degree.trim()).toBe('7');
     });
 });
 
@@ -100,5 +111,82 @@ describe('fileUpload.js GFC header parsing without section markers', () => {
         expect(records.product_type).toBe('gravity_field');
         expect(records.max_degree).toBe('7200');
         expect(records.tide_system).toBe('tide-free');
+    });
+});
+
+describe('fileUpload.js citation identifiers', () => {
+    const examplesDir = path.resolve(
+        __dirname,
+        '../playwright/flows/elmogem-specific/gfc-files-examples'
+    );
+
+    function identifiersIn(text) {
+        return extractRelatedWorkIdentifiers(text).map((entry) => (
+            `${entry.identifierType}:${entry.identifier}`
+        ));
+    }
+
+    test('reads DOIs and URLs from an ASCII header and ignores coefficient numbers', () => {
+        const text = [
+            'Cite https://doi.org/10.5880/icgem.2024.002.',
+            'doi: 10.1016/j.jag.2015.03.001.',
+            'DOI:10.1007/s10712-016-9382-2.',
+            'also https://dx.doi.org/10.1002/2013JB010457',
+            'http://ddfe.curtin.edu.au/gravitymodels/Earth2014/potential_model/',
+            'http://mediatum.ub.tum.de?id=1349781.',
+            'http://creativecommons.org/licenses/by/4.0/',
+            'earth_gravity_constant           0.39860050000D+15',
+            'C 2,0 =  -4.84166854896119e-04',
+            'up to 10km-scale',
+        ].join('\n');
+
+        expect(identifiersIn(text)).toEqual([
+            'DOI:10.5880/icgem.2024.002',
+            'DOI:10.1016/j.jag.2015.03.001',
+            'DOI:10.1007/s10712-016-9382-2',
+            'DOI:10.1002/2013JB010457',
+            'URL:http://ddfe.curtin.edu.au/gravitymodels/Earth2014/potential_model/',
+            'URL:http://mediatum.ub.tum.de?id=1349781',
+        ]);
+    });
+
+    test('treats a resolver link and its bare DOI as the same related work', () => {
+        const extracted = extractRelatedWorkIdentifiers(
+            'https://doi.org/10.5880/ICGEM.2024.002 and 10.5880/icgem.2024.002'
+        );
+
+        expect(extracted).toEqual([
+            { identifier: '10.5880/ICGEM.2024.002', identifierType: 'DOI' },
+        ]);
+        expect(relatedWorkIdentifierKey('https://doi.org/10.5880/icgem.2024.002', 'URL'))
+            .toBe(relatedWorkIdentifierKey('10.5880/ICGEM.2024.002', 'DOI'));
+        expect(relatedWorkIdentifierKey('http://Example.com/models/a/', 'URL'))
+            .toBe(relatedWorkIdentifierKey('http://example.com/models/a', 'URL'));
+    });
+
+    test.each([
+        ['WGS72.gfc', 'WGS72', []],
+        ['EHFM_Earth_7200.gfc', 'EHFM_Earth_7200', [
+            'DOI:10.5880/icgem.2024.002',
+            'DOI:10.1016/j.jag.2015.03.001',
+            'DOI:10.1007/s10712-016-9382-2',
+            'DOI:10.1007/s00190-013-0654-z',
+        ]],
+        ['dV_ELL_Earth2014_5480_plusGRS80.gfc', 'dV_ELL_Earth2014_5480_plusGRS80', [
+            'URL:http://ddfe.curtin.edu.au/gravitymodels/Earth2014/potential_model/',
+            'URL:http://mediatum.ub.tum.de?id=1349781',
+            'DOI:10.1007/s10712-016-9382-2',
+            'DOI:10.1016/j.jag.2015.03.001',
+            'DOI:10.1002/2013JB010457',
+        ]],
+    ])('%s yields the model name and the related-work identifiers', async (fileName, modelName, identifiers) => {
+        const content = fs.readFileSync(path.join(examplesDir, fileName), 'utf8');
+        const { header, commentSection } = await parseGfcFiles(
+            new File([content], fileName, { type: 'text/plain' })
+        );
+        const source = `${commentSection}\n${Object.entries(header).map(([key, value]) => `${key} ${value}`).join('\n')}`;
+
+        expect(header.modelname.trim()).toBe(modelName);
+        expect(identifiersIn(source)).toEqual(identifiers);
     });
 });

@@ -163,7 +163,8 @@ test.describe('Changelog access and rendering', () => {
       has: page.getByRole('button', { name: /^Version 2\.2\.0 -/u }),
     });
     await migratedRelease.locator('.accordion-button').click();
-    await expect(changelog.getByText('ELMO-GEM', { exact: true }).first()).toBeVisible();
+    await expect(migratedRelease.locator('.accordion-collapse')).toHaveClass(/show/u);
+    await expect(migratedRelease.getByText('ELMO-GEM', { exact: true }).first()).toBeVisible();
     const releaseEntries = migratedRelease.locator('.accordion-body > ul > li > ul > li');
     await expectEntryLinks(releaseEntries, release220, 'ELMO-GEM submissions without a DOI');
     await expectEntryLinks(releaseEntries, release220, 'Related Work now starts empty');

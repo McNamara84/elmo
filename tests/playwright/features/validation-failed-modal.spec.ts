@@ -1,5 +1,13 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { completeMinimalDatasetForm, navigateToHome, waitForHomepageReady } from '../utils';
+
+/** Bootstrap ignores dismiss clicks that arrive while the modal is still fading in. */
+async function waitForValidationFailedModalShown(page: Page) {
+  await page.waitForFunction(() => {
+    const modal = document.getElementById('modal-validation-failed');
+    return modal?.classList.contains('show') && getComputedStyle(modal).opacity === '1';
+  }, { timeout: 5000 });
+}
 
 test.describe('Validation Failed Modal (#968)', () => {
 
@@ -30,6 +38,7 @@ test.describe('Validation Failed Modal (#968)', () => {
 
     const modal = page.locator('#modal-validation-failed');
     await expect(modal).toBeVisible({ timeout: 10000 });
+    await waitForValidationFailedModalShown(page);
 
     // Close it
     const closeButton = modal.locator('.btn-primary[data-bs-dismiss="modal"]');
@@ -45,13 +54,10 @@ test.describe('Validation Failed Modal (#968)', () => {
 
     const modal = page.locator('#modal-validation-failed');
     await expect(modal).toBeVisible({ timeout: 10000 });
+    await waitForValidationFailedModalShown(page);
 
-    // Close via header X button – wait for Bootstrap transition to fully complete
+    // Close via header X button
     const xButton = modal.locator('.btn-close');
-    await page.waitForFunction(() => {
-      const m = document.getElementById('modal-validation-failed');
-      return m?.classList.contains('show') && getComputedStyle(m).opacity === '1';
-    }, { timeout: 5000 });
     await xButton.click();
 
     await expect(modal).not.toBeVisible({ timeout: 10000 });

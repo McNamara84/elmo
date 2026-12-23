@@ -56,6 +56,9 @@ describe('ggmsDatasources.js', () => {
       </div>
       <div id="group-datasources">
         <div class="row">
+          <div class="data-source-index col-auto p-0" data-source-index>
+            <span class="data-source-index-value">1</span>
+          </div>
           <div class="col-md-3 visibility-datasources-basic">
             <select name="datasource_type[]">
               <option value="S" selected>Satellite</option>
@@ -506,8 +509,9 @@ describe('ggmsDatasources.js', () => {
       ['S', 'G', 'A', 'T', 'M'].forEach(type => {
         row.find('select[name="datasource_type[]"]').val(type).trigger('change');
         const children = row.children('div[class*="col-"]').toArray();
-        expect(children.indexOf(colOf(row, 'select[name="datasource_type[]"]')[0])).toBe(0);
-        expect(children.indexOf(colOf(row, 'textarea[name="datasource_description[]"]')[0])).toBe(1);
+        expect(children.indexOf(row.children('[data-source-index]')[0])).toBe(0);
+        expect(children.indexOf(colOf(row, 'select[name="datasource_type[]"]')[0])).toBe(1);
+        expect(children.indexOf(colOf(row, 'textarea[name="datasource_description[]"]')[0])).toBe(2);
         expect(children.indexOf(colOf(row, '.removeButton')[0])).toBe(children.length - 1);
       });
     });
@@ -554,6 +558,29 @@ describe('ggmsDatasources.js', () => {
       expectCols(colOf(row, 'select[name="dIdentifierType[]"]'), ['col-11', 'col-sm-5', 'col-md-3']);
       expect(colOf(row, 'input[name="dName[]"]').hasClass('col-md-6')).toBe(false);
     });
+  });
+
+  test('numbers rows continuously across types and renumbers after removal', () => {
+    const numberOf = row => row.find('.data-source-index-value').text();
+
+    $('#button-datasource-add').trigger('click');
+    $('#button-datasource-add').trigger('click');
+
+    const rows = $('#group-datasources .row');
+    rows.eq(0).find('select[name="datasource_type[]"]').val('S').trigger('change');
+    rows.eq(1).find('select[name="datasource_type[]"]').val('G').trigger('change');
+    rows.eq(2).find('select[name="datasource_type[]"]').val('A').trigger('change');
+
+    expect(rows.map((_, row) => numberOf($(row))).get()).toEqual(['1', '2', '3']);
+    expect(rows.eq(0).find('[data-source-index] [name]')).toHaveLength(0);
+
+    rows.eq(1).find('.removeButton').trigger('click');
+
+    const remaining = $('#group-datasources .row');
+    expect(remaining.map((_, row) => numberOf($(row))).get()).toEqual(['1', '2']);
+
+    remaining.eq(0).find('select[name="datasource_type[]"]').val('M').trigger('change');
+    expect(remaining.map((_, row) => numberOf($(row))).get()).toEqual(['1', '2']);
   });
 
   test('add button lives below the entries and is not cloned into new entries', () => {
