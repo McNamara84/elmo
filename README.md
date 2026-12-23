@@ -523,7 +523,11 @@ Occurrence is: 0-n
 
 
 #### Contact Person(s)
-A Contact Person is saved as a "Contributor" with the role "Contact Person" in the DataCite scheme and as a "Point of Contact" in the ISO scheme (Version 2012-07-13). A person author can be marked as a contact with the card toggle. A contributor person can be marked with the Contact Person role; contributor institutions can use that role when `SHOW_CONTACT_INSTITUTION=true`. Authors and Contributors show the same contact status. A complete contact needs a name and valid email address; a website is optional. The fields below describe person-author contacts.
+A Contact Person is saved as a "Contributor" with the role "Contact Person" in the DataCite scheme and as a "Point of Contact" in the ISO scheme (Version 2012-07-13). Use the contact button on an individual author's card or assign the Contact Person role to a contributor. Contributor institutions can have this role when `SHOW_CONTACT_INSTITUTION=true`. Authors and Contributors show the same contact status. A complete contact needs a name and a valid email address. A website is optional.
+
+For submission emails to GFZ Data Services, ELMO sets `Reply-To` to the first complete contact in Authors. If no author qualifies, ELMO uses the first complete contact in Contributors, including eligible institutions. Within each group, ELMO follows the card order. The same contact's name appears in the subject and at the top of the message. ICGEM registration emails and researcher confirmations keep the system reply address.
+
+The fields below describe contacts in Authors.
 
 - Last Name
 
@@ -1596,10 +1600,9 @@ Depending on the chosen dataset type or page, additional fields may be required 
 - **Dynamic required fields**
 In several form groups, fields become required only under certain conditions. These fields are treated as optional while editing and saving, but must be filled correctly when submitting.
 
-**Authors and Contact person:**
-If an author row is marked as Contact person (checkbox checked), then in that row:
-**Email address** field become required.
-On submit, at least one author must be marked as contact person, otherwise a validation error is shown in the author section.
+**Contacts in Authors and Contributors**
+
+Submission requires at least one complete [Contact Person](#contact-persons) in either group. Each selected contact needs a name and a valid email address. Contributor institutions qualify only when `SHOW_CONTACT_INSTITUTION=true`.
 
 **Contributor person:**
 For each Contributor person row:

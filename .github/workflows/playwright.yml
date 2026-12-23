@@ -14,9 +14,11 @@ jobs:
   playwright-tests:
     # Keep WebKit binaries and system libraries on the same supported Ubuntu release.
     runs-on: ubuntu-24.04
+    # PRs exercise the local HTTP fixture, including the direct API checks.
+    # Pushes to dev and main still verify the live ERNIE integration.
     env:
-      ERNIE_URL: ${{ secrets.ERNIE_URL }}
-      ERNIE_API_KEY: ${{ secrets.ERNIE_API_KEY }}
+      ERNIE_URL: ${{ github.event_name == 'pull_request' && 'http://localhost:8010' || secrets.ERNIE_URL }}
+      ERNIE_API_KEY: ${{ github.event_name == 'pull_request' && 'license-test-key' || secrets.ERNIE_API_KEY }}
     strategy:
       fail-fast: false
       matrix:
@@ -89,9 +91,6 @@ jobs:
         "
 
     - name: Create settings.php
-      env:
-        ERNIE_URL: ${{ secrets.ERNIE_URL }}
-        ERNIE_API_KEY: ${{ secrets.ERNIE_API_KEY }}
       run: |
         cat << 'EOF' > settings.php
         <?php
@@ -156,16 +155,13 @@ jobs:
       run: echo '[{"crossRefId":"100000001","name":"National Science Foundation"}]' > json/funders.json
 
     - name: Start PHP servers for all ELMO instances
-      env:
-        ERNIE_URL: ${{ secrets.ERNIE_URL }}
-        ERNIE_API_KEY: ${{ secrets.ERNIE_API_KEY }}
       run: |
         export DB_HOST=127.0.0.1
         export DB_USER=test_user
         export DB_PASSWORD=test_password
         export DB_NAME=mde2-msl-test
-        # Standard ELMO uses deterministic ERNIE data for license submissions.
-        # The other editions and live smoke tests retain their existing credentials.
+        # Standard ELMO always uses the fixture for license submissions.
+        # The other servers inherit the same ERNIE settings as Playwright.
         mkdir -p .tmp/ernie-license-ci storage/cache
         printf ready > .tmp/ernie-license-ci/state
         ERNIE_LICENSE_TEST_STATE="$PWD/.tmp/ernie-license-ci/state" \
@@ -191,7 +187,6 @@ jobs:
         echo $! > server-elmo.pid
 
         # ELMO-GEM (Port 8001)
-        ERNIE_URL="${ERNIE_URL}" ERNIE_API_KEY="${ERNIE_API_KEY}" \
         SHOW_MSL_MODE=false \
         SHOW_GGMS_PROPERTIES=true \
         SHOW_THESAURI=true SHOW_FREE_KEYWORDS=true \
@@ -202,7 +197,6 @@ jobs:
         echo $! > server-gem.pid
 
         # ELMO-IGSN (Port 8002)
-        ERNIE_URL="${ERNIE_URL}" ERNIE_API_KEY="${ERNIE_API_KEY}" \
         SHOW_MSL_MODE=false \
         SHOW_GGMS_PROPERTIES=false \
         SHOW_THESAURI=false SHOW_FREE_KEYWORDS=false \
@@ -213,7 +207,6 @@ jobs:
         echo $! > server-igsn.pid
 
         # ELMO-MSL (Port 8003)
-        ERNIE_URL="${ERNIE_URL}" ERNIE_API_KEY="${ERNIE_API_KEY}" \
         SHOW_MSL_MODE=true \
         SHOW_GGMS_PROPERTIES=false \
         SHOW_THESAURI=true SHOW_FREE_KEYWORDS=true \
@@ -304,8 +297,6 @@ jobs:
       run: npx playwright test --config=playwright.config.ci.ts --workers=4 --project=${{ matrix.projects }}
       env:
         CI: true
-        ERNIE_URL: ${{ secrets.ERNIE_URL }}
-        ERNIE_API_KEY: ${{ secrets.ERNIE_API_KEY }}
 
     - name: Verify license submission against the local ERNIE server
       if: matrix.browser == 'chromium'

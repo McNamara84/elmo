@@ -23,8 +23,14 @@ if ($path === '/api/v1/relation-types/elmo') {
     return;
 }
 if (!preg_match('~^/api/v1/licenses/(elmo|elmo-msl)(?:/([a-z-]+))?$~D', $path, $matches)) {
+    // Keep vocabulary requests independent of simulated license outages.
+    $responses = json_decode(file_get_contents(__DIR__ . '/ernie-vocabularies.json'), true, flags: JSON_THROW_ON_ERROR);
+    if (isset($responses[$path])) {
+        echo json_encode($responses[$path], JSON_THROW_ON_ERROR);
+        return;
+    }
     http_response_code(404);
-    echo '{"error":"Not a license fixture endpoint"}';
+    echo '{"error":"Unknown ERNIE fixture endpoint"}';
     return;
 }
 $profile = $matches[1];
