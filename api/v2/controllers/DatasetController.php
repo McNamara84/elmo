@@ -1195,36 +1195,11 @@ class DatasetController
         if (!@$dom->save($outputFile)) {
             throw new Exception("Couldn't save the XML file: " . error_get_last()['message']);
         }
-        $savedXml = file_get_contents($outputFile);
-        if ($savedXml === false) {
-            throw new Exception("Couldn't read the XML file: " . $outputFile);
-        }
-        if (file_put_contents($outputFile, $this->encodeLiteralNewlineEscapes($savedXml)) === false) {
-            throw new Exception("Couldn't save the XML file: " . $outputFile);
-        }
 
         // Close the DB connection
         $stmt->close();
         // Return the XML as a string (in addition to saving it)
-        return $this->encodeLiteralNewlineEscapes($xml->asXML() ?: '');
-    }
-
-    /**
-     * Turns the two-character sequence \n inside description text into a line-feed character reference.
-     *
-     * XML has no backslash escapes, so a stored "\n" would otherwise stay the characters
-     * backslash and n. The replacement runs on already escaped XML so "&#10;" is not
-     * escaped again into "&amp;#10;". Real newline characters are left unchanged.
-     */
-    private function encodeLiteralNewlineEscapes(string $xml): string
-    {
-        $encoded = preg_replace_callback(
-            '#<description>(.*?)</description>#s',
-            static fn (array $match): string => '<description>' . str_replace('\\n', '&#10;', $match[1]) . '</description>',
-            $xml
-        );
-
-        return $encoded ?? $xml;
+        return $xml->asXML() ?: '';
     }
 
     /**

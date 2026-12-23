@@ -893,31 +893,56 @@ XML;
         $this->assertStringContainsString("First paragraph.\n\nSecond paragraph.\nThird line.", $dataciteXml);
     }
 
-    public function testGetResourceAsXmlReplacesLiteralBackslashNInDescriptions(): void
+    public function testGetResourceAsXmlKeepsLiteralBackslashNAndRealLineBreaks(): void
     {
+        require_once __DIR__ . '/../includes/save_to_db_helper.php';
+
         $stmt = $this->connection->prepare(
             "UPDATE Description SET description = ? WHERE resource_id = ? AND type = 'Abstract'"
         );
-        $abstract = 'Line one.\\nLine two & more.';
+        $abstract = "See C:\\new\\notes and \\nu.\nSecond line.";
         $stmt->bind_param('si', $abstract, $this->resourceId);
         $stmt->execute();
         $stmt->close();
 
         $resourceXml = $this->controller->getResourceAsXml($this->connection, $this->resourceId);
 
-        $this->assertStringContainsString('Line one.&#10;Line two &amp; more.', $resourceXml);
-        $this->assertStringNotContainsString('Line one.\\nLine two', $resourceXml);
+        $this->assertStringContainsString('C:\\new\\notes', $resourceXml);
+        $this->assertStringContainsString('\\nu', $resourceXml);
+        $this->assertStringNotContainsString('C:&#10;ew', $resourceXml);
+        $this->assertStringNotContainsString('&#10;u', $resourceXml);
 
         $dom = new \DOMDocument();
         $this->assertTrue($dom->loadXML($resourceXml));
         $xpath = new \DOMXPath($dom);
         $node = $xpath->query('//Descriptions/Description/description')->item(0);
         $this->assertNotNull($node);
-        $this->assertSame("Line one.\nLine two & more.", $node->textContent);
-        $this->assertTrue(
-            !str_contains((string) $node->textContent, '<br')
-            && str_contains($resourceXml, 'Line one.&#10;Line two'),
-            'Visible description text must not contain HTML break tags, and the source line break must be serialized as &#10;.'
-        );
+        $this->assertSame($abstract, $node->textContent);
+
+        $dataciteXml = $this->controller->transformResourceXmlString($resourceXml, 'datacite');
+        $dataciteDom = new \DOMDocument();
+        $this->assertTrue($dataciteDom->loadXML($dataciteXml));
+        $dataciteXpath = new \DOMXPath($dataciteDom);
+        $dataciteXpath->registerNamespace('dc', 'http://datacite.org/schema/kernel-4');
+        $dataciteNode = $dataciteXpath->query('//dc:descriptions/dc:description')->item(0);
+        $this->assertNotNull($dataciteNode);
+
+        $icgem = generateDatasetPayloadByResourceId($this->resourceId, [
+            'format' => 'xml',
+            'variant' => 'icgem',
+        ]);
+        $icgemDom = new \DOMDocument();
+        $this->assertTrue($icgemDom->loadXML($icgem['payload']));
+        $icgemXpath = new \DOMXPath($icgemDom);
+        $icgemXpath->registerNamespace('grav', 'http://icgem.gfz.de/schema');
+        $icgemXpath->registerNamespace('dace', 'http://datacite.org/schema/kernel-4');
+        $icgemDataCiteNode = $icgemXpath->query('//dace:descriptions/dace:description')->item(0);
+        $icgemNode = $icgemXpath->query('//grav:descriptions/grav:description')->item(0);
+        $this->assertNotNull($icgemDataCiteNode);
+        $this->assertNotNull($icgemNode);
+
+        $this->assertSame($abstract, $dataciteNode->textContent);
+        $this->assertSame($abstract, $icgemDataCiteNode->textContent);
+        $this->assertSame($abstract, $icgemNode->textContent);
     }
 }
