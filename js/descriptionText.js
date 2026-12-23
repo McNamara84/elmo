@@ -1,21 +1,35 @@
 /**
- * Turns imported description text (DataCite / ICGEM XML or DOI API) into the
- * plain text stored in the form: CRLF/CR and `<br>` become LF, then HTML
- * character references are decoded once. Other markup is left untouched.
+ * Decodes only complete HTML character references, including the closing
+ * semicolon. Incomplete text such as `&region` or `&copy` stays unchanged.
  *
- * A textarea only decodes entities (its content is RCDATA), so raw `<` as in
- * "m<20" survives without extra escaping.
+ * @param {string} text
+ * @returns {string}
+ */
+function decodeCompleteCharacterReferences(text) {
+  const textarea = document.createElement('textarea');
+  return text.replace(/&(?:#(?:x[0-9A-Fa-f]+|[0-9]+)|[A-Za-z][A-Za-z0-9]*);/g, (reference) => {
+    textarea.innerHTML = reference;
+    return textarea.value;
+  });
+}
+
+/**
+ * Turns imported description text (DataCite / ICGEM XML or DOI API) into the
+ * plain text stored in the form. Complete character references are decoded
+ * first, then CRLF/CR and `<br>` become LF. Other markup is left untouched.
+ *
+ * Decoding first lets DOI text such as `A&lt;br&gt;B` become two lines.
+ * A textarea only decodes the matched reference, so raw `<` as in "m<20"
+ * survives without extra escaping.
  *
  * @param {string|null|undefined} text
  * @returns {string}
  */
 export function normalizeDescriptionText(text) {
-  const textarea = document.createElement('textarea');
-  textarea.innerHTML = String(text ?? '')
+  return decodeCompleteCharacterReferences(String(text ?? ''))
     .replace(/\r\n?/g, '\n')
     .replace(/<br\s*\/?>\n?/gi, '\n')
     .trim();
-  return textarea.value;
 }
 
 /**

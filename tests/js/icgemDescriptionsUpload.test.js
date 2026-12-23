@@ -1,10 +1,9 @@
 /**
  * @jest-environment jsdom
  *
- * ICGEM XML description import and DOI prefill both normalize legacy literal
- * <br> tags, XML <br/> elements, and CRLF line endings to plain LF newlines,
- * then decode named and numeric HTML character references so the form stores
- * the real characters.
+ * ICGEM XML description import and DOI prefill both decode complete HTML
+ * character references first, then turn legacy literal <br> tags, XML <br/>
+ * elements, and CRLF line endings into plain LF newlines.
  */
 
 const DOI_GOSG02S = '10.5880/icgem.2023.002';
@@ -80,7 +79,7 @@ describe('ICGEM XML and DOI description import', () => {
     );
   });
 
-  test('normalizeDescriptionText decodes HTML entities once after converting <br> tags and keeps other markup', () => {
+  test('normalizeDescriptionText decodes complete character references before converting <br> tags', () => {
     const { normalizeDescriptionText } = require('../../js/descriptionText.js');
     const encoded = 'gaps &gt; 40s<br>m&lt;20 &amp; more n&le;200 &#62; &#x2265; &amp;gt; encoded';
     expect(normalizeDescriptionText(encoded)).toBe('gaps > 40s\nm<20 & more n≤200 > ≥ &gt; encoded');

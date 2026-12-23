@@ -498,6 +498,26 @@ describe('doiPrefill.js', () => {
       expect($('#input-description-Methods').val()).toBe('Used method X.');
     });
 
+    test('decodes DOI br text before splitting the abstract into lines', () => {
+      mod.prefillDescriptions([
+        {
+          descriptionType: 'Abstract',
+          description: 'A&lt;br&gt;B and ?x=1&region=DE&copy=2',
+        },
+      ]);
+
+      expect($('#input-abstract').val()).toBe('A\nB and ?x=1&region=DE&copy=2');
+    });
+
+    test('normalizeDescriptionText leaves incomplete references unchanged and turns decoded br text into lines', () => {
+      const { normalizeDescriptionText } = require('../../js/descriptionText.js');
+      expect(normalizeDescriptionText('?x=1&region=DE&copy=2')).toBe('?x=1&region=DE&copy=2');
+      expect(normalizeDescriptionText('&copy;')).toBe('©');
+      expect(normalizeDescriptionText('&#169;')).toBe('©');
+      expect(normalizeDescriptionText('&lt')).toBe('&lt');
+      expect(normalizeDescriptionText('A&lt;br&gt;B')).toBe('A\nB');
+      expect(normalizeDescriptionText('A<br>B')).toBe('A\nB');
+    });
     test('converts HTML br tags and CRLF line endings to LF and decodes entities', () => {
       mod.prefillDescriptions([
         {
