@@ -236,9 +236,12 @@ test('DOI prefill splits keywords into thesauri and saves them in the XML', asyn
   await expect(page.locator('#modal-doi-prefill')).toBeVisible();
   await page.locator('#button-doi-prefill-confirm').click();
   await expect(page.locator('#modal-doi-prefill')).toBeHidden();
-  await expect(page.locator('#doi-lookup-spinner')).toHaveCount(0);
-
-  await expect.poll(() => keywordTags(page, '#input-sciencekeyword')).toEqual(SCIENCE_KEYWORDS);
+  // Apply starts on hidden.bs.modal and shows the spinner again. Waiting only
+  // for spinner count 0 can succeed in the gap before that handler runs.
+  await expect.poll(async () => {
+    if (await page.locator('#doi-lookup-spinner').count()) return [];
+    return keywordTags(page, '#input-sciencekeyword');
+  }, { timeout: 30_000 }).toEqual(SCIENCE_KEYWORDS);
   await expect.poll(() => keywordTags(page, '#input-instruments')).toEqual(INSTRUMENT_KEYWORDS);
   await expect.poll(() => keywordTags(page, '#input-platforms')).toEqual([]);
   await expect.poll(async () => (await freeKeywordValues(page)).slice().sort()).toEqual([...FREE_KEYWORDS].sort());

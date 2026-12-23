@@ -604,17 +604,17 @@ export async function fillGEM(page: Page) {
   // ── Descriptions (all GGM description panels) ─────────────────────────────
   // The panels share a `data-bs-parent`, so only one is open at a time; opening
   // the next collapses the previous one but keeps the value already typed.
-  const descriptionPanels: Array<[string, string]> = [
-    ['abstract', 'Test abstract for clear test'],
-    ['general-model-description', 'General model description'],
-    ['input-data', 'Input data description'],
-    ['processing-procedures', 'Processing procedures'],
-    ['specific-features', 'Specific features'],
-    ['other', 'Other description'],
+  const descriptionPanels: Array<[string, string, string]> = [
+    ['#collapse-abstract', '#input-abstract', 'Test abstract for clear test'],
+    ['#collapse-general-model-description', '#input-general-model-description', 'General model description'],
+    ['#collapse-input-data', '#input-input-data', 'Input data description'],
+    ['#collapse-processing-procedures', '#input-processing-procedures', 'Processing procedures'],
+    ['#collapse-specific-features', '#input-specific-features', 'Specific features'],
+    ['#collapse-description-Other', '#input-description-Other', 'Other description'],
   ];
 
-  for (const [slug, value] of descriptionPanels) {
-    const textarea = page.locator(`#input-${slug}`);
+  for (const [collapseId, inputId, value] of descriptionPanels) {
+    const textarea = page.locator(inputId);
 
     // Bootstrap drops toggle clicks that arrive while the previous panel is
     // still animating closed, so wait for the accordion to settle and retry.
@@ -623,7 +623,7 @@ export async function fillGEM(page: Page) {
         if (await textarea.isVisible()) return;
         await page.locator('#accordion-description .collapsing').first()
           .waitFor({ state: 'detached', timeout: 5_000 });
-        await page.locator(`button[data-bs-target="#collapse-${slug}"]`).click();
+        await page.locator(`button[data-bs-target="${collapseId}"]`).click();
         await expect(textarea).toBeVisible({ timeout: 2_000 });
       }).toPass({ timeout: 20_000 });
     }
