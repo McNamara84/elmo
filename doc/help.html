@@ -493,6 +493,9 @@ $assetVersion = static fn($path) => substr(hash_file('sha256', dirname(__DIR__) 
                     <p>Mark a person author with the contact button, or choose the Contact Person role on a contributor
                         card. Contributor institutions can have this role when the feature is enabled. A contact needs
                         a name and valid email address before submission. A website is optional.</p>
+                    <p>When GFZ Data Services replies to your submission email, the default recipient is the first
+                        complete contact in Authors. If no author qualifies, ELMO uses the first complete contact
+                        in Contributors. ELMO checks the cards in each group in the order shown.</p>
                     <p>When you re-use metadata from a DOI, ELMO also imports the published contact roles.
                         Email and website remain empty. Enter the appropriate email address for this submission
                         and, optionally, a website.</p>
