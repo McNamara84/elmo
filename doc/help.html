@@ -371,8 +371,9 @@ $assetVersion = static fn($path) => substr(hash_file('sha256', dirname(__DIR__) 
                 <p>Choose a Resource Type first. The license dropdown shows the licenses currently
                     allowed by ERNIE for that resource type and this editor. CC-BY-4.0 is selected
                     automatically only when it is allowed and no license has been selected.</p>
-                <p>An imported or previously selected license that is no longer allowed remains
-                    available for drafts and exports. Select an allowed license before submitting.
+                <p>If an imported or previously selected license is not in the current list,
+                    Choose a license stays selected. Save can keep that metadata in a draft or
+                    export, but submit stays blocked until an allowed license is chosen.
                     If no licenses can be loaded, try again later; no replacement license is assigned.</p>
                 <p>The following examples explain common licenses. Their availability is determined
                     by the current dropdown:</p>
