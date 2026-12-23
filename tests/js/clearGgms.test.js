@@ -562,4 +562,22 @@ describe('clear.js – GGMs / ICGEM specific behaviour', () => {
             expect($('#separate-density-container').css('display')).toBe('none');
         });
     });
+
+    describe('preserveGgms – classic GFZ XML and DOI prefill leave gravity fields', () => {
+        test('keeps GGMs values and still clears the DataCite abstract', () => {
+            $('#input-model-name').val('EIGEN-6C4');
+            $('#input-degree').val('2190');
+            $('#input-general-model-description').val('Keep this model text');
+            $('#input-abstract').val('Old abstract');
+            $('textarea[name="datasource_description[]"]').val('GRACE');
+
+            clearModule.clearInputFields({ preserveGgms: true });
+
+            expect($('#input-model-name').val()).toBe('EIGEN-6C4');
+            expect($('#input-degree').val()).toBe('2190');
+            expect($('#input-general-model-description').val()).toBe('Keep this model text');
+            expect($('textarea[name="datasource_description[]"]').val()).toBe('GRACE');
+            expect($('#input-abstract').val()).toBe('');
+        });
+    });
 });

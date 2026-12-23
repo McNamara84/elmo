@@ -103,6 +103,8 @@ describe('mappingXmlToInputFields module coverage', () => {
         delete window.thesauriReady;
         delete window.THESAURUS_CONFIG;
         delete window.resolveTagAgainstWhitelist;
+        delete window.ELMO_FEATURES;
+        delete window.icgemModule;
     });
 
     describe('module exports', () => {
@@ -1044,6 +1046,50 @@ describe('mappingXmlToInputFields module coverage', () => {
                 })
             );
             warnSpy.mockRestore();
+        });
+    });
+
+    describe('classic GFZ Data Services XML', () => {
+        const classicXml = `<?xml version="1.0" encoding="UTF-8"?>
+<envelope>
+  <resource xmlns="http://datacite.org/schema/kernel-4"></resource>
+  <MD_Metadata xmlns="http://www.isotc211.org/2005/gmd"></MD_Metadata>
+</envelope>`;
+        const icgemXml = `<grav:envelope xmlns:grav="http://icgem.gfz.de/schema"></grav:envelope>`;
+
+        test('detects un-namespaced envelope with ISO MD_Metadata', () => {
+            const xmlDoc = new DOMParser().parseFromString(classicXml, 'application/xml');
+            expect(mappingModule.isClassicGfzDataServicesXml(xmlDoc)).toBe(true);
+        });
+
+        test('does not treat ICGEM envelope XML as classic GFZ Data Services XML', () => {
+            const xmlDoc = new DOMParser().parseFromString(icgemXml, 'application/xml');
+            expect(mappingModule.isClassicGfzDataServicesXml(xmlDoc)).toBe(false);
+        });
+
+        test('ELMOGEM classic upload preserves GGMs fields', async () => {
+            window.ELMO_FEATURES = { showGGMsProperties: true };
+            const clearSpy = jest.fn();
+            window.loadClearInputFields = () => Promise.resolve(clearSpy);
+            const xmlDoc = new DOMParser().parseFromString(
+                '<envelope><MD_Metadata xmlns="http://www.isotc211.org/2005/gmd"></MD_Metadata></envelope>',
+                'application/xml'
+            );
+
+            await mappingModule.loadXmlToForm(xmlDoc);
+
+            expect(clearSpy).toHaveBeenCalledWith({ preserveGgms: true });
+        });
+
+        test('ICGEM upload still clears GGMs fields', async () => {
+            window.ELMO_FEATURES = { showGGMsProperties: true };
+            const clearSpy = jest.fn();
+            window.loadClearInputFields = () => Promise.resolve(clearSpy);
+            const xmlDoc = new DOMParser().parseFromString(icgemXml, 'application/xml');
+
+            await mappingModule.loadXmlToForm(xmlDoc);
+
+            expect(clearSpy).toHaveBeenCalledWith(undefined);
         });
     });
 });

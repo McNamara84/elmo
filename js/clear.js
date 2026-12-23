@@ -2,8 +2,11 @@ import { setBrowserTimezone, resetIdentifierField } from './select.js';
 
 /**
  * Clears and resets input fields and Tagify instances.
+ * @param {{preserveGgms?: boolean}} [options]
+ * @param {boolean} [options.preserveGgms] Keep GGMs form-group values (classic GFZ XML / DOI prefill).
  */
-export default function clearInputFields() {
+export default function clearInputFields(options = {}) {
+    const preserveGgms = options.preserveGgms === true;
     if (document.querySelector('[name="authorsPayload"]') && !window.authorStack?.setAuthors) {
         throw new Error('Authors form is not initialized.');
     }
@@ -45,7 +48,11 @@ export default function clearInputFields() {
 
     // Clear descriptions – covers abstract and all ICGEM description textareas
     // (textarea.textarea-description is the shared class on all GGMs description fields)
-    $('#accordion-description textarea.textarea-description').val('');
+    if (preserveGgms) {
+        $('#input-abstract').val('');
+    } else {
+        $('#accordion-description textarea.textarea-description').val('');
+    }
   
 
     if (typeof window.clearAllThesaurusSelections === 'function') {
@@ -106,6 +113,10 @@ export default function clearInputFields() {
     // Clear Funding References
     $('#group-fundingreference .row[funding-reference-row]').not(':first').remove();
     $('#group-fundingreference .row[funding-reference-row]:first input').val('');
+
+    if (preserveGgms) {
+        return;
+    }
 
     // === GGMs Definition fields (ggms-definition.html) ===
     // .trigger('change') is the correct jQuery idiom after programmatic val() — it fires

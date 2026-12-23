@@ -19,6 +19,24 @@ var resourceTypeUtils = typeof module !== 'undefined' && module.exports
   : window.resourceTypeUtils;
 
 const DATACITE_KERNEL_NAMESPACE = 'http://datacite.org/schema/kernel-4';
+const ISO_NAMESPACE = 'http://www.isotc211.org/2005/gmd';
+
+/**
+ * Classic GFZ Data Services XML: un-namespaced <envelope> wrapping ISO MD_Metadata.
+ * @param {Document} xmlDoc
+ * @returns {boolean}
+ */
+function isClassicGfzDataServicesXml(xmlDoc) {
+  const root = xmlDoc && xmlDoc.documentElement;
+  if (!root || root.localName !== 'envelope' || root.namespaceURI) {
+    return false;
+  }
+  return xmlDoc.getElementsByTagNameNS(ISO_NAMESPACE, 'MD_Metadata').length > 0;
+}
+
+function isElmoGem() {
+  return !!(typeof window !== 'undefined' && window.ELMO_FEATURES && window.ELMO_FEATURES.showGGMsProperties);
+}
 
 /**
  * Element children of a node, in document order.
@@ -1428,7 +1446,8 @@ function processFunders(xmlDoc, resolver) {
  */
 async function loadXmlToForm(xmlDoc, options = {}) {
   const clearInputFields = await window.loadClearInputFields();
-  clearInputFields();
+  const preserveGgms = isElmoGem() && isClassicGfzDataServicesXml(xmlDoc);
+  clearInputFields(preserveGgms ? { preserveGgms: true } : undefined);
   const resourceNode = xmlDoc.evaluate(
     "//ns:resource | /resource | //resource",
     xmlDoc,
@@ -1563,6 +1582,7 @@ if (typeof module !== 'undefined' && module.exports) {
         processRelatedWorks,
         processFunders,
         processSpatialTemporalCoverages,
+        isClassicGfzDataServicesXml,
         loadXmlToForm
     };
 }

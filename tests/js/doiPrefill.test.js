@@ -1181,5 +1181,25 @@ describe('doiPrefill.js', () => {
 
       expect(window.relatedWorkStack.setRelatedWorks).toHaveBeenCalledTimes(1);
     });
+
+    test('ELMOGEM DOI prefill preserves GGMs fields', async () => {
+      window.ELMO_FEATURES = { showGGMsProperties: true };
+
+      await mod.applyDoiPrefill({
+        doi: '10.5880/icgem.example',
+        titles: [],
+        creators: [],
+        contributors: [],
+        descriptions: [],
+        dates: [],
+        geoLocations: [],
+        subjects: [],
+        relatedIdentifiers: [],
+        fundingReferences: [],
+        rightsList: [],
+      });
+
+      expect(window.__clearInputFieldsSpy).toHaveBeenCalledWith({ preserveGgms: true });
+    });
   });
 });

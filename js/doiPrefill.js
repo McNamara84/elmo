@@ -723,7 +723,8 @@ async function prefillRights(rightsList) {
  */
 async function applyDoiPrefill(attributes) {
   const clearInputFields = await window.loadClearInputFields();
-  clearInputFields();
+  const preserveGgms = !!(window.ELMO_FEATURES && window.ELMO_FEATURES.showGGMsProperties);
+  clearInputFields(preserveGgms ? { preserveGgms: true } : undefined);
   // Clearing resets both DOI fields. Keep the import source visible while the
   // submission DOI stays empty for a new dataset.
   $('#input-resourceinformation-source-doi').val(attributes.doi || '');
