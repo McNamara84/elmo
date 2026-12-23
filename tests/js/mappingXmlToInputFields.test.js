@@ -609,4 +609,37 @@ describe("mappingXmlToInputFields helpers", () => {
     expect(document.getElementById("input-description-Methods").value).toBe("Line A\nLine B");
     expect(document.getElementById("input-description-Other").value).toBe("Legacy \nbreak.");
   });
+
+  test("processDescriptions fills the shared Other field from DataCite XML", () => {
+    document.body.innerHTML = `
+      <textarea id="input-abstract"></textarea>
+      <div id="collapse-abstract" class="collapse"></div>
+      <textarea id="input-description-Other"></textarea>
+      <div id="collapse-description-Other" class="collapse"></div>
+    `;
+    const $ = createJQuery();
+    $.fn = {};
+    const origAddClass = (el) => ({ addClass: (cls) => el?.classList?.add(cls) });
+    const $withClass = (sel) => {
+      const base = $(sel);
+      return Object.assign(base, origAddClass(base.element));
+    };
+    const ctx = loadMappingModule({ $: $withClass });
+    const nsResolver = (prefix) => prefix === "ns" ? "http://datacite.org/schema/kernel-4" : null;
+
+    const xml =
+      `<ns:resource xmlns:ns="http://datacite.org/schema/kernel-4">` +
+      `  <ns:descriptions>` +
+      `    <ns:description descriptionType="Abstract">Shared abstract.</ns:description>` +
+      `    <ns:description descriptionType="Other">Shared other text.</ns:description>` +
+      `  </ns:descriptions>` +
+      `</ns:resource>`;
+
+    const xmlDoc = new DOMParser().parseFromString(xml, "application/xml");
+    ctx.processDescriptions(xmlDoc, nsResolver);
+
+    expect(document.getElementById("input-abstract").value).toBe("Shared abstract.");
+    expect(document.getElementById("input-description-Other").value).toBe("Shared other text.");
+    expect(document.getElementById("collapse-description-Other").classList.contains("show")).toBe(true);
+  });
 });

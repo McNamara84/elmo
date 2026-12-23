@@ -39,7 +39,7 @@ describe('clear.js – GGMs / ICGEM specific behaviour', () => {
                 name="descriptionProcessingProcedures">Processing text</textarea>
             <textarea class="textarea-description" id="input-specific-features"
                 name="descriptionSpecificFeaturesOfResultingGravityField">Features text</textarea>
-            <textarea class="textarea-description" id="input-other"
+            <textarea class="textarea-description" id="input-description-Other"
                 name="descriptionOther">Other text</textarea>
         </div>
 
@@ -303,7 +303,7 @@ describe('clear.js – GGMs / ICGEM specific behaviour', () => {
             ['#input-input-data',                   'Input data text'],
             ['#input-processing-procedures',        'Processing text'],
             ['#input-specific-features',            'Features text'],
-            ['#input-other',                        'Other text'],
+            ['#input-description-Other',            'Other text'],
         ])('%s is emptied', (selector, initialValue) => {
             expect($(selector).val()).toBe(initialValue);
             clearModule.clearInputFields();

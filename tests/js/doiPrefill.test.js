@@ -498,6 +498,20 @@ describe('doiPrefill.js', () => {
       expect($('#input-description-Methods').val()).toBe('Used method X.');
     });
 
+    test('fills the shared Other field', () => {
+      document.body.innerHTML = `
+        <textarea id="input-abstract"></textarea>
+        <div id="collapse-abstract" class="collapse"></div>
+        <textarea id="input-description-Other"></textarea>
+        <div id="collapse-description-Other" class="collapse"></div>
+      `;
+
+      mod.prefillDescriptions([{ descriptionType: 'Other', description: 'Shared other text.' }]);
+
+      expect($('#input-description-Other').val()).toBe('Shared other text.');
+      expect($('#collapse-description-Other').hasClass('show')).toBe(true);
+    });
+
     test('decodes DOI br text before splitting the abstract into lines', () => {
       mod.prefillDescriptions([
         {

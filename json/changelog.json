@@ -39,6 +39,17 @@
               "editions": [
                 "gem"
               ]
+            },
+            {
+              "parts": [
+                {
+                  "type": "text",
+                  "value": "ELMO-GEM fills the Other description when metadata is imported from a DOI or DataCite XML."
+                }
+              ],
+              "editions": [
+                "gem"
+              ]
             }
           ]
         },

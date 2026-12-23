@@ -40,7 +40,7 @@ const LAYOUTS = [
     gem: true,
     fields: [
       'input-abstract', 'input-general-model-description', 'input-input-data',
-      'input-processing-procedures', 'input-specific-features', 'input-other',
+      'input-processing-procedures', 'input-specific-features', 'input-description-Other',
     ],
   },
 ];

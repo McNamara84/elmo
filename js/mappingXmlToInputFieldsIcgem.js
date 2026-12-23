@@ -768,7 +768,7 @@ function populateIcgemDescriptions(data) {
     'input data': 'input-input-data',
     'processing procedures': 'input-processing-procedures',
     'specific features of resulting gravity field': 'input-specific-features',
-    'other': 'input-other'
+    'other': 'input-description-Other'
   };
 
   const sectionToCollapse = {
@@ -777,7 +777,7 @@ function populateIcgemDescriptions(data) {
     'input data': 'collapse-input-data',
     'processing procedures': 'collapse-processing-procedures',
     'specific features of resulting gravity field': 'collapse-specific-features',
-    'other': 'collapse-other'
+    'other': 'collapse-description-Other'
   };
 
   for (const { section, content } of descriptions) {

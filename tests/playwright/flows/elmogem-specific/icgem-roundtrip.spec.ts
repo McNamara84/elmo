@@ -210,7 +210,7 @@ const DESCRIPTION_SECTIONS: Record<string, { input: string; collapse: string }> 
   'input data': { input: '#input-input-data', collapse: '#collapse-input-data' },
   'processing procedures': { input: '#input-processing-procedures', collapse: '#collapse-processing-procedures' },
   'specific features of resulting gravity field': { input: '#input-specific-features', collapse: '#collapse-specific-features' },
-  'other': { input: '#input-other', collapse: '#collapse-other' },
+  'other': { input: '#input-description-Other', collapse: '#collapse-description-Other' },
 };
 
 interface IcgemParsedData {

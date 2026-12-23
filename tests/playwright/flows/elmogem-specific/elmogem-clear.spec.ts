@@ -198,6 +198,6 @@ test.describe('GGMs / ICGEM – clearInputFields resets all fields', () => {
     await expect(page.locator('#input-input-data')).toHaveValue('');
     await expect(page.locator('#input-processing-procedures')).toHaveValue('');
     await expect(page.locator('#input-specific-features')).toHaveValue('');
-    await expect(page.locator('#input-other')).toHaveValue('');
+    await expect(page.locator('#input-description-Other')).toHaveValue('');
   });
 });

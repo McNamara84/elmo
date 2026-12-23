@@ -13,7 +13,7 @@ const GEM_FIELDS = [
   { collapse: '#collapse-input-data', input: '#input-input-data', section: 'Input data', label: 'Input data' },
   { collapse: '#collapse-processing-procedures', input: '#input-processing-procedures', section: 'Processing procedures', label: 'Processing procedures' },
   { collapse: '#collapse-specific-features', input: '#input-specific-features', section: 'Specific features of resulting gravity field', label: 'Specific features' },
-  { collapse: '#collapse-other', input: '#input-other', section: 'Other', label: 'Other' },
+  { collapse: '#collapse-description-Other', input: '#input-description-Other', section: 'Other', label: 'Other' },
 ] as const;
 
 const GEM_ABSTRACT_SECTIONS = new Set([
@@ -91,7 +91,7 @@ test.describe('Description newline round trip', () => {
     await navigateToHome(page);
     await completeMinimalDatasetForm(page);
 
-    const gemMode = await page.locator('#input-other').count() > 0;
+    const gemMode = await page.locator('#input-general-model-description').count() > 0;
     const entered = new Map<string, string>();
 
     if (gemMode) {

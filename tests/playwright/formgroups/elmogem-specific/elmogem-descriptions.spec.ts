@@ -35,13 +35,14 @@ test.describe('GGM Descriptions (ICGEM Edition)', () => {
       { id: '#input-input-data', name: 'descriptionInputData' },
       { id: '#input-processing-procedures', name: 'descriptionProcessingProcedures' },
       { id: '#input-specific-features', name: 'descriptionSpecificFeaturesOfResultingGravityField' },
-      { id: '#input-other', name: 'descriptionOther' }
+      { id: '#input-description-Other', name: 'descriptionOther' }
     ];
 
     for (const field of inputFields) {
       const textarea = page.locator(`textarea[name="${field.name}"]`);
       // Textareas exist in DOM (some may be hidden in collapsed accordions)
       await expect(textarea).toBeAttached();
+      await expect(textarea).toHaveAttribute('id', field.id.slice(1));
     }
   });
 

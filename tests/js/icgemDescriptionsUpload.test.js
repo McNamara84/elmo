@@ -48,6 +48,8 @@ describe('ICGEM XML and DOI description import', () => {
       <div id="collapse-input-data" class="collapse"></div>
       <textarea id="input-processing-procedures"></textarea>
       <div id="collapse-processing-procedures" class="collapse"></div>
+      <textarea id="input-description-Other"></textarea>
+      <div id="collapse-description-Other" class="collapse"></div>
     `;
   }
 
@@ -64,6 +66,7 @@ describe('ICGEM XML and DOI description import', () => {
             <icgv:description section="Abstract">Overview line 1.&#13;\nOverview line 2.</icgv:description>
             <icgv:description section="Input data">Input data: &lt;br&gt;-- GOCE SGG &lt;br&gt;-- GOCE SST</icgv:description>
             <icgv:description section="Processing procedures">Data strategies: &lt;br&gt; - gaps &amp;gt; 40s &lt;br/&gt; - m&amp;lt;20</icgv:description>
+            <icgv:description section="Other">Shared other from ICGEM XML.</icgv:description>
           </icgv:descriptions>
         </icgv:globalGravityProduct>
       </icgv:envelope>`;
@@ -77,6 +80,22 @@ describe('ICGEM XML and DOI description import', () => {
     expect($('#input-processing-procedures').val()).toBe(
       'Data strategies: \n - gaps > 40s \n - m<20'
     );
+    expect($('#input-description-Other').val()).toBe('Shared other from ICGEM XML.');
+    expect($('#collapse-description-Other').hasClass('show')).toBe(true);
+  });
+
+  test('ELMO-GEM Other uses the same field IDs as the other editions', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const gemHtml = fs.readFileSync(path.resolve(__dirname, '../../formgroups/ggms-descriptions.html'), 'utf8');
+    const genericHtml = fs.readFileSync(path.resolve(__dirname, '../../formgroups/descriptions.html'), 'utf8');
+
+    expect(gemHtml).toContain('id="input-abstract"');
+    expect(genericHtml).toContain('id="input-abstract"');
+    expect(gemHtml).toContain('id="input-description-Other"');
+    expect(gemHtml).toContain('id="collapse-description-Other"');
+    expect(gemHtml).not.toContain('id="input-other"');
+    expect(gemHtml).not.toContain('id="collapse-other"');
   });
 
   test('normalizeDescriptionText decodes complete character references before converting <br> tags', () => {
