@@ -51,8 +51,23 @@ final class GGMsEmailWorkflowScenarioTest extends TestCase
     public function testWorkflowDecisionsAndMailBodies(bool $showGGMsProperties, string $doi): void
     {
         $doiEmpty = trim($doi) === '';
-        $sendDataServicesMail = !$showGGMsProperties || $doiEmpty;
-        $sendIcgemMail = $showGGMsProperties;
+        $settings = resolveFileGenerationSettings(['doi' => $doi], [
+            'showGGMsProperties' => $showGGMsProperties,
+            'urgencyWeeks' => 4,
+            'dataUrl' => self::DATA_URL,
+            'icgemSubmitAddress' => self::ICGEM_SUBMIT_ADDRESS,
+            'icgemDatabaseUrl' => FALLBACK_ICGEM_UPLOAD_URL,
+        ]);
+        $contact = ['fullName' => self::CONTACT_NAME, 'email' => self::CONTACT_EMAIL];
+        $generated = [
+            'resourceId' => self::RESOURCE_ID,
+            'researcherConfirmationData' => ['title' => self::TITLE, 'contacts' => [$contact]],
+            'submissionMetadata' => ['firstCreatorName' => 'First Author', 'mainTitle' => self::TITLE],
+        ];
+        $replyTo = ['address' => self::CONTACT_EMAIL, 'name' => self::CONTACT_NAME];
+        $dataServices = generateEmailText($generated, $settings, $replyTo);
+        $sendDataServicesMail = $dataServices['html'] !== '';
+        $sendIcgemMail = $settings['showGGMsProperties'];
         $dataServicesEmailSent = $sendDataServicesMail;
 
         $variant = $showGGMsProperties ? 'ELMO GEM' : 'generic ELMO';
@@ -90,40 +105,34 @@ final class GGMsEmailWorkflowScenarioTest extends TestCase
         }
 
         if ($sendDataServicesMail) {
-            $dataServices = $this->buildUsualDataServicesMail($showGGMsProperties);
+            self::assertSame('42 Josiah Carberry EIGEN-6C4', $dataServices['subject']);
+            self::assertSame(self::CONTACT_EMAIL, $dataServices['replyTo']['address']);
+            self::assertSame(self::CONTACT_NAME, $dataServices['replyTo']['name']);
+            self::assertSame($showGGMsProperties, str_contains($dataServices['text'], 'ELMO-GEM'));
+            self::assertSame($showGGMsProperties, str_contains($dataServices['html'], 'ELMO-GEM'));
             $this->logMail(
                 'EMAIL 1 — GFZ Data Services (usual curator mail)',
                 self::XML_SUBMIT_ADDRESS,
                 $dataServices['subject'],
                 $dataServices['text'],
-                $showGGMsProperties ? 'dataset-xml (DatasetController)' : 'dataset-xml (DatasetController)'
+                'dataset-xml (DatasetController)'
             );
         } else {
+            self::assertSame('', $dataServices['subject']);
+            self::assertSame('', $dataServices['text']);
+            self::assertArrayNotHasKey('replyTo', $dataServices);
             $this->logLine('');
             $this->logLine('EMAIL 1 — GFZ Data Services: SKIPPED');
         }
 
         if ($sendIcgemMail) {
-            $icgem = buildGGMsIcgemMessage(
-                [
-                    'resourceId' => self::RESOURCE_ID,
-                    'title' => self::TITLE,
-                    'doi' => $doi,
-                    'priorityText' => 'normal',
-                    'dataUrl' => self::DATA_URL,
-                    'contactEmails' => [self::CONTACT_EMAIL],
-                    'submittedAt' => '30.07.2026 12:00:00',
-                    'elmogemSendsDataServicesMail' => $dataServicesEmailSent,
-                    'icgemAddress' => self::ICGEM_SUBMIT_ADDRESS,
-                    'icgemDatabaseUrl' => FALLBACK_ICGEM_UPLOAD_URL,
-                    'senderAddress' => 'elmo@example.com',
-                ],
-                [['filename' => 'metadata' . self::RESOURCE_ID . '.xml', 'content' => '<grav:envelope/>']]
-            );
+            $icgem = generateICGEMText($generated, $settings);
+            self::assertSame('ELMO-GEM model registration (Resource ID: 42)', $icgem['subject']);
+            self::assertArrayNotHasKey('replyTo', $icgem);
 
             $this->logMail(
                 'EMAIL 2 — ICGEM (GEM registration mail)',
-                (string) $icgem['to'],
+                self::ICGEM_SUBMIT_ADDRESS,
                 (string) $icgem['subject'],
                 (string) $icgem['text'],
                 'icgem-xml (IcgmController)'
@@ -146,7 +155,8 @@ final class GGMsEmailWorkflowScenarioTest extends TestCase
             ])
         );
 
-        $confirmation = $this->buildResearcherConfirmationMail();
+        $confirmation = generateResearcherConfirmationText($contact, self::TITLE);
+        self::assertArrayNotHasKey('replyTo', $confirmation);
         $this->logMail(
             'EMAIL 3 — Researcher confirmation (skipped for ELMO-GEM only when SEND_RESEARCHER_CONFIRMATION_EMAIL is false)',
             self::CONTACT_EMAIL . ' (' . self::CONTACT_NAME . ')',
@@ -170,55 +180,6 @@ final class GGMsEmailWorkflowScenarioTest extends TestCase
             $this->assertTrue($sendIcgemMail, 'GEM with DOI still notifies ICGEM.');
             $this->assertFalse($dataServicesEmailSent);
         }
-    }
-
-    /**
-     * @return array{subject: string, text: string}
-     */
-    private function buildUsualDataServicesMail(bool $showGGMsProperties): array
-    {
-        $urgencyText = '4 weeks';
-        $priorityText = 'normal';
-        $submittedAt = '30.07.2026 12:00:00';
-
-        $text = "Neue Metadaten-Einreichung von ELMO\n\n"
-            . "Hallo! Ich bin ELMO und eine neue Metadaten-Einreichung wurde mit folgenden Details übermittelt:\n\n"
-            . 'Ressource ID in ELMO Datenbank: ' . self::RESOURCE_ID . "\n"
-            . "Priorität: {$urgencyText} ({$priorityText})\n"
-            . 'URL zu den Daten: ' . self::DATA_URL . "\n"
-            . 'Contact email addresses provided by the author(s): ' . self::CONTACT_EMAIL . "\n"
-            . "Eingereicht am: {$submittedAt}\n\n"
-            . "Ich habe die Metadaten an diese E-Mail angehängt.\n\n"
-            . "Und jetzt an die Arbeit! Die Dringlichkeit dieses Datensatzes ist {$priorityText}! "
-            . "Aber ich habe bereits den größten Teil der Arbeit für Sie erledigt ;-)\n\n"
-            . 'Diese E-Mail wurde automatisch von ELMO generiert.';
-
-        if ($showGGMsProperties) {
-            $text .= buildGGMsDataServicesNote(self::ICGEM_SUBMIT_ADDRESS)['text'];
-        }
-
-        return [
-            'subject' => "Neue ELMO Metadaten-Einreichung (ID: " . self::RESOURCE_ID . ", Priorität: {$priorityText})",
-            'text' => $text,
-        ];
-    }
-
-    /**
-     * @return array{subject: string, text: string}
-     */
-    private function buildResearcherConfirmationMail(): array
-    {
-        $fullName = self::CONTACT_NAME;
-        $title = self::TITLE;
-
-        return [
-            'subject' => 'Confirmation of your data submission to ELMO',
-            'text' => "Dear {$fullName},\n\n"
-                . "Thank you for your data submission to ELMO.\n"
-                . "Your data entry titled \"{$title}\" has been received successfully.\n"
-                . "The data curators will now review your submission.\n\n"
-                . "Best regards\nELMO",
-        ];
     }
 
     private function logBanner(string $title): void

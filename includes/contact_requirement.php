@@ -1,6 +1,11 @@
 <?php
 
-/** Decode an optional structured payload without accepting malformed input. */
+/**
+ * Decode an optional structured payload without accepting malformed input.
+ *
+ * @param array<string, mixed> $post
+ * @return list<mixed>|null
+ */
 function decodeContactPayload(array $post, string $name): ?array
 {
     if (!array_key_exists($name, $post)) {
@@ -14,6 +19,7 @@ function decodeContactPayload(array $post, string $name): ?array
         ? $decoded : null;
 }
 
+/** @param array<string, mixed> $entry */
 function hasContributorContactRole(array $entry, bool $allowInstitution): bool
 {
     $type = $entry['type'] ?? null;
@@ -33,38 +39,82 @@ function hasContributorContactRole(array $entry, bool $allowInstitution): bool
     return false;
 }
 
-/** Submit-only contact requirement. Draft saves may remain incomplete. */
-function validateSubmittedContact(array $post, bool $allowInstitution): bool
+/**
+ * @param array<string, mixed> $entry A selected person or institution.
+ * @return array{name: string, address: string}|null
+ */
+function submittedContactDetails(array $entry): ?array
+{
+    $institution = $entry['type'] === 'institution';
+    $name = $entry[$institution ? 'institutionname' : 'familyname'] ?? '';
+    $address = $entry['email'] ?? '';
+    if (!is_string($name) || trim($name) === '' ||
+        !is_string($address) || !filter_var(trim($address), FILTER_VALIDATE_EMAIL)) {
+        return null;
+    }
+
+    $givenName = $entry['givenname'] ?? '';
+    if (!$institution && is_string($givenName)) {
+        $name = trim($givenName) . ' ' . trim($name);
+    }
+
+    return ['name' => trim($name), 'address' => trim($address)];
+}
+
+/**
+ * Choose the first complete creator contact, then the first eligible contributor.
+ * Form order matters because the ISO export groups contacts by affiliation.
+ *
+ * @param array<string, mixed> $post
+ * @return array{name: string, address: string}|null
+ */
+function resolveSubmittedContact(array $post, bool $allowInstitution): ?array
 {
     $authors = decodeContactPayload($post, 'authorsPayload');
     $contributors = decodeContactPayload($post, 'contributorsPayload');
     if ($authors === null || $contributors === null) {
-        return false;
+        return null;
     }
-    foreach ($authors as $entry) {
-        if (is_array($entry) && ($entry['type'] ?? null) === 'person' && ($entry['isContact'] ?? false) === true &&
-            trim((string) ($entry['familyname'] ?? '')) !== '' &&
-            filter_var(trim((string) ($entry['email'] ?? '')), FILTER_VALIDATE_EMAIL)) {
-            return true;
+
+    if (!array_key_exists('authorsPayload', $post) && is_array($post['familynames'] ?? null)) {
+        foreach ($post['familynames'] as $index => $familyname) {
+            $authors[] = [
+                'type' => 'person',
+                'isContact' => true,
+                'familyname' => $familyname,
+                'givenname' => $post['givennames'][$index] ?? '',
+                'email' => $post['cpEmail'][$index] ?? '',
+            ];
         }
     }
-    if (!array_key_exists('authorsPayload', $post) && is_array($post['familynames'] ?? null)) {
-        foreach (($post['familynames'] ?? []) as $index => $familyname) {
-            if (trim((string) $familyname) !== '' &&
-                filter_var(trim((string) ($post['cpEmail'][$index] ?? '')), FILTER_VALIDATE_EMAIL)) {
-                return true;
-            }
+
+    foreach ($authors as $entry) {
+        if (!is_array($entry) || ($entry['type'] ?? null) !== 'person' || ($entry['isContact'] ?? false) !== true) {
+            continue;
+        }
+        $contact = submittedContactDetails($entry);
+        if ($contact !== null) {
+            return $contact;
         }
     }
     foreach ($contributors as $entry) {
         if (!is_array($entry) || !hasContributorContactRole($entry, $allowInstitution)) {
             continue;
         }
-        $name = ($entry['type'] === 'person') ? ($entry['familyname'] ?? '') : ($entry['institutionname'] ?? '');
-        if (trim((string) $name) !== '' &&
-            filter_var(trim((string) ($entry['email'] ?? '')), FILTER_VALIDATE_EMAIL)) {
-            return true;
+        $contact = submittedContactDetails($entry);
+        if ($contact !== null) {
+            return $contact;
         }
     }
-    return false;
+    return null;
+}
+
+/**
+ * Submit-only contact requirement. Draft saves may remain incomplete.
+ *
+ * @param array<string, mixed> $post
+ */
+function validateSubmittedContact(array $post, bool $allowInstitution): bool
+{
+    return resolveSubmittedContact($post, $allowInstitution) !== null;
 }

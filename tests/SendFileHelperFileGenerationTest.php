@@ -30,6 +30,8 @@ require_once __DIR__ . '/../includes/send_file_helper.php';
 #[CoversFunction('generateICGEMFile')]
 #[CoversFunction('resolveFileGenerationSettings')]
 #[CoversFunction('markDataCiteEnvelopeAsSubmitted')]
+#[CoversFunction('collectDataServicesMailDataFromXml')]
+#[CoversFunction('readSubmissionMetadata')]
 final class SendFileHelperFileGenerationTest extends TestCase
 {
     private string $originalErrorLog;
@@ -39,7 +41,20 @@ final class SendFileHelperFileGenerationTest extends TestCase
      * Mock payload data returned by generateDatasetPayloadByResourceId.
      */
     private const MOCK_DATASET_PAYLOAD = [
-        'payload' => '<?xml version="1.0"?><resource xmlns="http://datacite.org/schema/kernel-4"><title>Test Dataset</title><resourceType>Dataset</resourceType></resource>',
+        'payload' => '<envelope>
+            <resource xmlns="http://datacite.org/schema/kernel-4">
+                <creators>
+                    <creator><creatorName nameType="Organizational">Institut für Geodäsie</creatorName></creator>
+                    <creator><creatorName nameType="Personal">Müller, Anna</creatorName></creator>
+                </creators>
+                <titles>
+                    <title titleType="AlternativeTitle">Test Dataset</title>
+                    <title xml:lang="en">EIGEN-6C4: Global gravity field</title>
+                </titles>
+                <resourceType>Dataset</resourceType>
+            </resource>
+            <iso><title>Unrelated ISO title</title></iso>
+        </envelope>',
         'contentType' => 'application/xml',
         'extension' => 'xml',
         'generator' => 'dataset-xml',
@@ -50,14 +65,6 @@ final class SendFileHelperFileGenerationTest extends TestCase
         'contentType' => 'application/xml',
         'extension' => 'xml',
         'generator' => 'icgem-xml',
-    ];
-
-    private const MOCK_RESEARCHER_CONFIRMATION = [
-        'title' => 'Test Dataset',
-        'contacts' => [
-            ['fullName' => 'John Doe', 'email' => 'john@example.com'],
-        ],
-        'invalidContacts' => [],
     ];
 
     private const MOCK_GEM_RESEARCHER_CONFIRMATION = [
@@ -88,11 +95,6 @@ final class SendFileHelperFileGenerationTest extends TestCase
         // Mock applyElmoGemAdditionsToDataciteXml to return modified XML
         if (!function_exists('applyElmoGemAdditionsToDataciteXml')) {
             $this->mockApplyElmoGemAdditionsToDataciteXml();
-        }
-
-        // Mock collectResearcherConfirmationDataFromXml
-        if (!function_exists('collectResearcherConfirmationDataFromXml')) {
-            $this->mockCollectResearcherConfirmationDataFromXml();
         }
 
         // Mock collectGGMsResearcherConfirmationDataFromXml
@@ -161,19 +163,6 @@ final class SendFileHelperFileGenerationTest extends TestCase
         ');
     }
 
-    private function mockCollectResearcherConfirmationDataFromXml(): void
-    {
-        if (function_exists('collectResearcherConfirmationDataFromXml')) {
-            return;
-        }
-
-        eval('
-            function collectResearcherConfirmationDataFromXml(string $xmlContent): array {
-                return ' . var_export(self::MOCK_RESEARCHER_CONFIRMATION, true) . ';
-            }
-        ');
-    }
-
     private function mockCollectGGMsResearcherConfirmationDataFromXml(): void
     {
         if (function_exists('collectGGMsResearcherConfirmationDataFromXml')) {
@@ -232,6 +221,10 @@ final class SendFileHelperFileGenerationTest extends TestCase
         $this->assertStringContainsString('dateType="Submitted"', $result['payload']);
         $this->assertStringContainsString(date('Y-m-d'), $result['payload']);
         $this->assertSame('Test Dataset', $result['researcherConfirmationData']['title']);
+        $this->assertSame([
+            'firstCreatorName' => 'Institut für Geodäsie',
+            'mainTitle' => 'EIGEN-6C4: Global gravity field',
+        ], $result['submissionMetadata']);
     }
 
     /**
@@ -252,6 +245,7 @@ final class SendFileHelperFileGenerationTest extends TestCase
 
         $this->assertNull($result['payload']);
         $this->assertEmpty($result['researcherConfirmationData']['contacts']);
+        $this->assertArrayNotHasKey('submissionMetadata', $result);
     }
 
     /**
@@ -275,6 +269,7 @@ final class SendFileHelperFileGenerationTest extends TestCase
         $this->assertStringContainsString('contributors', $result['payload']);
         $this->assertStringContainsString('DataCurator', $result['payload']);
         $this->assertStringContainsString('dateType="Submitted"', $result['payload']);
+        $this->assertSame('EIGEN-6C4: Global gravity field', $result['submissionMetadata']['mainTitle']);
     }
 
     /**
@@ -293,6 +288,7 @@ final class SendFileHelperFileGenerationTest extends TestCase
 
         $this->assertNotNull($result['payload']);
         $this->assertStringContainsString('Test Model', $result['payload']);
+        $this->assertArrayNotHasKey('submissionMetadata', $result);
     }
 
     /**
