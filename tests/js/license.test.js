@@ -43,16 +43,18 @@ test('requires explicit selection without an allowed default and ignores legacy 
   expect(select().validity.valid).toBe(true);
 });
 
-test('preserves valid choices and visibly retains a revoked choice without replacement', async () => {
+test('preserves valid choices and falls back to Choose a license when a choice is revoked', async () => {
   await service.load('3');
   $(select()).val('17').trigger('change');
   await service.load('3');
   expect(select().value).toBe('17');
   fetch.mockResolvedValue(response([cc]));
   await service.load('4');
-  expect(select().value).toBe('__retained__');
+  expect(select().value).toBe('');
+  expect([...select().options].map(o => o.value)).toEqual(['', '81']);
   expect(payload().identifier).toBe('MIT');
   expect(select().validity.valid).toBe(false);
+  expect(service.canSubmit()).toBe(false);
   expect(document.getElementById('license-availability').textContent).toContain('not currently allowed');
 });
 
@@ -80,12 +82,19 @@ test('ignores an earlier response after a rapid resource type change', async () 
   expect(payload()).toBeNull();
 });
 
-test('retains imported custom rights and full identifier versions in portable payload', async () => {
+test('unmatched imported rights stay in the payload while Choose a license is selected', async () => {
   document.getElementById('input-resourceinformation-resourcetype').value = '3';
   const imported = { identifier: 'custom-4.0', name: 'Original rights', uri: null, scheme_uri: 'urn:example:licenses', scheme_name: 'Example' };
   await service.setMetadata(imported);
   expect(payload()).toEqual(imported);
-  expect(select().value).toBe('__retained__');
+  expect(select().value).toBe('');
+  expect([...select().options].map(o => o.text)).not.toContain('Original rights');
+  expect(select().validity.valid).toBe(false);
+  expect(service.canSubmit()).toBe(false);
+  $(select()).val('81').trigger('change');
+  expect(payload().identifier).toBe('CC-BY-4.0');
+  expect(select().validity.valid).toBe(true);
+  expect(service.canSubmit()).toBe(true);
 });
 
 test('schema identity controls matching and custom identifiers retain case', () => {

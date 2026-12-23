@@ -18,7 +18,7 @@ export async function completeMinimalDatasetForm(page: Page) {
   const license = page.locator('#input-rights-license');
   if (await license.count()) {
     await expect(license).toBeEnabled();
-    await expect(license.locator('option[value]:not([value=""]):not([value="__retained__"])').first()).toBeAttached();
+    await expect(license.locator('option[value]:not([value=""])').first()).toBeAttached();
     if (!(await license.inputValue())) await license.selectOption({ index: 1 });
   }
   await page.getByRole('textbox', { name: 'Title*' }).fill('A dataset');

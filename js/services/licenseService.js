@@ -122,7 +122,7 @@
       if (row) this.selection = metadata(row);
     }
 
-    /** Preserve imported metadata, even when it is absent from current grants. */
+    /** Preserve imported metadata for drafts, even when it is absent from current grants. */
     setMetadata(value) {
       this.allowDefault = false;
       this.selection = value ? metadata(value) : null;
@@ -147,18 +147,16 @@
       const select = this.select;
       if (!select) { this.syncPayload(); return; }
       const chosen = this.selection ? resolveMatch(this.selection, this.rows) : null;
-      const retained = this.selection && !chosen;
+      // Unmatched imports stay in the payload for save, but the list itself does not grow.
+      const unmatched = Boolean(this.selection && !chosen);
       select.replaceChildren(new Option(this.text(this.state === 'available' ? 'choose' : this.state), ''));
       for (const row of this.rows) {
         const label = chosen === row && this.selection.name ? this.selection.name : row.text;
         select.add(new Option(optionLabel({ name: label, identifier: row.rightsIdentifier }), String(row.rights_id)));
       }
-      if (retained) {
-        select.add(new Option(this.selection.name || this.selection.identifier || this.selection.uri, '__retained__'));
-      }
-      select.value = chosen ? String(chosen.rights_id) : (retained ? '__retained__' : '');
+      select.value = chosen ? String(chosen.rights_id) : '';
       select.disabled = ['loading', 'chooseType'].includes(this.state);
-      const problem = this.state === 'loading' ? 'loading' : (retained ? 'retained' : (this.state === 'available' ? null : this.state));
+      const problem = this.state === 'loading' ? 'loading' : (unmatched && this.state === 'available' ? 'retained' : (this.state === 'available' ? null : this.state));
       select.setCustomValidity(problem ? this.text(problem) : '');
       const status = document.getElementById('license-availability');
       if (status) status.textContent = problem ? this.text(problem) : '';

@@ -40,7 +40,8 @@ for (const profile of ['elmo', 'elmo-msl']) {
     await expect(license).toHaveValue(String(cc.rights_id));
     await expect(license.locator('option')).toHaveText(['Choose a license...', 'Custom terms (Terms-2.0)', 'CC BY (CC-BY-4.0)']);
     await type.selectOption('8');
-    await expect(license).toHaveValue('__retained__');
+    await expect(license).toHaveValue('');
+    await expect(license.locator('option')).toHaveText(['Choose a license...', 'Custom terms (Terms-2.0)']);
     await expect(page.locator('#license-availability')).toContainText('not currently allowed');
     expect(await license.evaluate((element: HTMLSelectElement) => element.checkValidity())).toBe(false);
     await license.selectOption('99');
